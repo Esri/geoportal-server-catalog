@@ -407,7 +407,14 @@
                ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo" ||
                ln === "PropertyIsBetween")) {
             v = v2 = null;
-            if (ln === "PropertyIsGreaterThan" || ln === "PropertyIsGreaterThanOrEqualTo") {
+            if (ln === "PropertyIsGreaterThan" || ln === "PropertyIsLessThan") {
+              // strict operators cannot use the inclusive (gte/lte) period parameter,
+              // so emit an exclusive range clause on the modified field instead
+              v = self._getPropertyLiteral(childInfo);
+              self._appendQ("sys_modified_dt:"+(ln === "PropertyIsGreaterThan" ? ">" : "<")+self._quote(v));
+              ln = "ignore";
+              v = null;
+            } else if (ln === "PropertyIsGreaterThanOrEqualTo") {
               v = self._getPropertyLiteral(childInfo);
             } else if (ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo") {
               v2 = self._getPropertyLiteral(childInfo);

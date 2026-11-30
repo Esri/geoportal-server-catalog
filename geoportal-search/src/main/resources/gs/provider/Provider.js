@@ -18,7 +18,16 @@
   gs.provider.Provider = gs.Object.create(gs.Proto,{
 
     addOverrideParameter: {writable:true,value:function(task,key,value) {
-      task.request.parameterMap[key] = value; // TODO remove keys ?
+      // parameter lookup is case-insensitive, so remove any existing keys that
+      // differ only by case; otherwise the original key could win over the override
+      var map = task.request.parameterMap;
+      if (typeof key === "string") {
+        var lc = key.toLowerCase();
+        Object.keys(map).forEach(function(k){
+          if (k !== key && k.toLowerCase() === lc) delete map[k];
+        });
+      }
+      map[key] = value;
     }},
 
     execute: {writable:true,value:function(task) {}},
