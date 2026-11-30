@@ -198,13 +198,17 @@
 
     _getPropertyName: {writable:true,value:function(nodeInfo,ignoreValidation) {
       // dc:type - liveData, Format - content type, Subject - theme
-      var queryables = ["anytext","id","title","apiso:language","topiccategory","apiso:subject","apiso:type","apiso:dataorganizationname"];
+      var queryables = ["anytext","id","title","apiso:title","dc:title","apiso:language","topiccategory","apiso:topiccategory","apiso:subject","apiso:type","apiso:dataorganizationname","apiso:organizationname"];
 	 // console.log("queryables "+queryables);
       var realQueryables = {
         "apiso:Language": "apiso_Language_s",
 		"topicCategory":"apiso_TopicCategory_s",
+		"apiso:TopicCategory":"apiso_TopicCategory_s",
 		"apiso:Subject":"apiso_Subject_txt",
 		"apiso:Type":"apiso_Type_s",
+		"apiso:Title":"title",
+		"dc:title":"title",
+		"apiso:OrganizationName":"apiso_OrganizationName_txt",
 		"apiso:DataOrganizationName":"apiso_OrganizationName_txt"
       }
       var anytextAliases = ["","anytext","csw:anytext","format","subject"];  // #582
@@ -397,7 +401,8 @@
           //console.log("ln",ln,"peek",peek);
 
           // modified
-          if ((peek === "modified" || peek === "dct:modified") &&
+          var peekLc = (typeof peek === "string") ? peek.toLowerCase() : "";
+          if ((peekLc === "modified" || peekLc === "dct:modified" || peekLc === "apiso:modified") &&
               (ln === "PropertyIsGreaterThan" || ln === "PropertyIsGreaterThanOrEqualTo" ||
                ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo" ||
                ln === "PropertyIsBetween")) {
