@@ -31,11 +31,12 @@
       this.task = task;
       this.xmlInfo = null;
       var body = null, xmlInfo = null, ows, msg;
-      var filterNode, sortByNode;
+      var filterNode, sortByNode, hasBody = false;
 
       if (task.request && task.request.body && typeof task.request.body === "string") {
         body = task.request.body.trim();
         if (body.length > 0) {
+          hasBody = true;
           try {
             xmlInfo = this.xmlInfo = task.context.newXmlInfo(task,body);
           } catch(ex) {
@@ -47,6 +48,10 @@
             //console.error(ex);
           }
         }
+      }
+      if (!hasBody) {
+        this._parseKvpConstraint(task);
+        return;
       }
       if (!xmlInfo || !xmlInfo.root) return;
 
@@ -101,6 +106,11 @@
         }
       });
 
+      this._evaluate(filterNode,sortByNode);
+    }},
+
+    _evaluate: {writable:true,value:function(filterNode,sortByNode) {
+      var task = this.task, msg, ows;
       try{
         if (filterNode) this._parseFilter(filterNode);
         if (sortByNode) this._parseSortBy(sortByNode);
@@ -112,12 +122,48 @@
           if (ex && ex.message) msg += ex.message;
           ows = gs.Object.create(gs.provider.csw.OwsException);
           ows.put(task,ows.OWSCODE_NoApplicableCode,"",msg);
-          // TODO temporary ?
-          //console.log("Error parsing OGC filter.");
-          //console.error(ex);
         }
       }
+    }},
 
+    /* KVP: constraint + constraintLanguage (GET requests, no POST body) */
+    _parseKvpConstraint: {writable:true,value:function(task) {
+      var cswProvider = this.cswProvider, xmlInfo = null, rootInfo, ows, msg;
+      var constraint = cswProvider.chkParam(task,"constraint");
+      if (typeof constraint !== "string" || constraint.trim().length === 0) return;
+      constraint = constraint.trim();
+
+      var lang = cswProvider.chkParam(task,"constraintLanguage");
+      if (typeof lang === "string" && lang.trim().length > 0 &&
+          lang.trim().toUpperCase() !== "FILTER") {
+        msg = "CSW: Unsupported constraintLanguage: "+lang+". Only FILTER is supported.";
+        ows = gs.Object.create(gs.provider.csw.OwsException);
+        ows.put(task,ows.OWSCODE_InvalidParameterValue,"constraintLanguage",msg);
+        return;
+      }
+
+      try {
+        xmlInfo = this.xmlInfo = task.context.newXmlInfo(task,constraint);
+      } catch(ex) {
+        msg = "CSW: Error parsing constraint: ";
+        if (ex && ex.message) msg += ex.message;
+        else if (ex) msg += String(ex);
+        ows = gs.Object.create(gs.provider.csw.OwsException);
+        ows.put(task,ows.OWSCODE_InvalidParameterValue,"constraint",msg);
+        return;
+      }
+      if (xmlInfo && xmlInfo.root) rootInfo = xmlInfo.getNodeInfo(xmlInfo.root);
+      var rootNs = rootInfo ? rootInfo.namespaceURI : null;
+      rootNs = (rootNs === null || rootNs === undefined) ? "" : String(rootNs);
+      // accept ogc, fes 2.0, or an un-namespaced <Filter> (common in KVP requests)
+      if (!rootInfo || rootInfo.localName !== "Filter" ||
+          (rootNs.length > 0 && rootNs !== task.uris.URI_OGC && rootNs !== task.uris.URI_FES2)) {
+        msg = "CSW: The constraint root element must be an OGC Filter.";
+        ows = gs.Object.create(gs.provider.csw.OwsException);
+        ows.put(task,ows.OWSCODE_InvalidParameterValue,"constraint",msg);
+        return;
+      }
+      this._evaluate(xmlInfo.root,null);
     }},
 
     /* .............................................................................................. */
@@ -130,7 +176,7 @@
     }},
 
     _getPropertyLiteral: {writable:true,value:function(nodeInfo,ignoreValidation) {	
-      var v;
+      var v, ows;
       this.xmlInfo.forEachChild(nodeInfo.node,function(childInfo){
         if (childInfo.localName === "Literal") {
           v = childInfo.nodeText;
@@ -194,7 +240,63 @@
           throw new Error("OWSException");
         }
       }
-      return name && (realQueryables[name] || name);
+      if (!name) return name;
+      for (var k in realQueryables) {
+        if (realQueryables.hasOwnProperty(k) && k.toLowerCase() === lc) return realQueryables[k];
+      }
+      return name;
+    }},
+
+    /* field name for range comparisons (anytext is not allowed) */
+    _getComparisonField: {writable:true,value:function(nodeInfo) {
+      var name = this._getPropertyName(nodeInfo);
+      if (typeof name !== "string" || name.length === 0 || name.toLowerCase() === "anytext") {
+        var msg = "A specific PropertyName (not AnyText) is required for "+nodeInfo.localName;
+        var ows = gs.Object.create(gs.provider.csw.OwsException);
+        ows.put(this.task,ows.OWSCODE_InvalidParameterValue,"PropertyName",msg);
+        throw new Error("OWSException");
+      }
+      if (name.toLowerCase() === "id") name = "_id";
+      return name;
+    }},
+
+    /* LowerBoundary and UpperBoundary are both required */
+    _getBetweenBoundaries: {writable:true,value:function(nodeInfo) {
+      var self = this, lower = null, upper = null;
+      var boundaryText = function(bInfo) {
+        var t = null;
+        self.xmlInfo.forEachChild(bInfo.node,function(c){
+          if (c.localName === "Literal") {
+            t = c.nodeText;
+            return "break";
+          }
+        });
+        if (typeof t !== "string") t = bInfo.nodeText;
+        return (typeof t === "string") ? t.trim() : "";
+      };
+      this.xmlInfo.forEachChild(nodeInfo.node,function(childInfo){
+        if (childInfo.localName === "LowerBoundary") {
+          lower = boundaryText(childInfo);
+        } else if (childInfo.localName === "UpperBoundary") {
+          upper = boundaryText(childInfo);
+        }
+      });
+      var missing = null;
+      if (!lower) missing = "LowerBoundary";
+      else if (!upper) missing = "UpperBoundary";
+      if (missing) {
+        var msg = missing+" is required for "+nodeInfo.localName;
+        var ows = gs.Object.create(gs.provider.csw.OwsException);
+        ows.put(this.task,ows.OWSCODE_InvalidParameterValue,missing,msg);
+        throw new Error("OWSException");
+      }
+      return {lower: lower, upper: upper};
+    }},
+
+    /* quote and escape a literal for a query_string clause */
+    _quote: {writable:true,value:function(v) {
+      if (typeof v !== "string") v = (v === null || v === undefined) ? "" : String(v);
+      return "\"" + v.replace(/\\/g,"\\\\").replace(/"/g,"\\\"") + "\"";
     }},
 
     _getSpatialFilter: {writable:true,value:function(nodeInfo) {
@@ -305,15 +407,9 @@
             } else if (ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo") {
               v2 = self._getPropertyLiteral(childInfo);
             } else if (ln === "PropertyIsBetween") {
-              self.xmlInfo.forEachChild(childInfo.node,function(childInfo2){
-                if (childInfo2.localName === "LowerBoundary") {
-                  v = childInfo2.nodeText;
-                  return "break";
-                } else if (childInfo2.localName === "UpperBoundary") {
-                  v2 = childInfo2.nodeText;
-                  return "break";
-                }
-              });
+              var bounds = self._getBetweenBoundaries(childInfo);
+              v = bounds.lower;
+              v2 = bounds.upper;
             }
             if (typeof v === "string" && v.trim().length > 0) {
               self.modifiedFrom = v.trim();
@@ -417,7 +513,9 @@
 
           // property clauses
           } else if (ln === "PropertyIsBetween") {
-            self._throwUnsupportedOperator(childInfo);
+            propName = self._getComparisonField(childInfo);
+            var bnds = self._getBetweenBoundaries(childInfo);
+            self._appendQ(propName+":["+self._quote(bnds.lower)+" TO "+self._quote(bnds.upper)+"]");
           } else if (ln === "PropertyIsEqualTo") {
             propName = self._getPropertyName(childInfo);
             v = self._getPropertyLiteral(childInfo);
@@ -429,14 +527,17 @@
               }
               self._appendQ(v);
             }
-          } else if (ln === "PropertyIsGreaterThan") {
-            self._throwUnsupportedOperator(childInfo);
-          } else if (ln === "PropertyIsGreaterThanOrEqualTo") {
-            self._throwUnsupportedOperator(childInfo);
-          } else if (ln === "PropertyIsLessThan") {
-            self._throwUnsupportedOperator(childInfo);
-          } else if (ln === "PropertyIsLessThanOrEqualTo") {
-            self._throwUnsupportedOperator(childInfo);
+          } else if (ln === "PropertyIsGreaterThan" || ln === "PropertyIsGreaterThanOrEqualTo" ||
+                     ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo") {
+            var ops = {
+              "PropertyIsGreaterThan": ">",
+              "PropertyIsGreaterThanOrEqualTo": ">=",
+              "PropertyIsLessThan": "<",
+              "PropertyIsLessThanOrEqualTo": "<="
+            };
+            propName = self._getComparisonField(childInfo);
+            v = self._getPropertyLiteral(childInfo);
+            self._appendQ(propName+":"+ops[ln]+self._quote(v));
           } else if (ln === "PropertyIsLike") {
             propName = self._getPropertyName(childInfo);
             v = self._getPropertyLiteral(childInfo);
