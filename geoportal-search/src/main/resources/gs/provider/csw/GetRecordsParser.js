@@ -260,7 +260,13 @@
         ows.put(this.task,ows.OWSCODE_InvalidParameterValue,"PropertyName",msg);
         throw new Error("OWSException");
       }
-      if (name.toLowerCase() === "id") name = "_id";
+      if (name.toLowerCase() === "id" || name.toLowerCase() === "_id") {
+        // _id is an Elasticsearch metadata field that does not support range queries
+        var idMsg = "Range comparisons are not supported for the identifier property: "+nodeInfo.localName;
+        var idOws = gs.Object.create(gs.provider.csw.OwsException);
+        idOws.put(this.task,idOws.OWSCODE_InvalidParameterValue,"PropertyName",idMsg);
+        throw new Error("OWSException");
+      }
       return name;
     }},
 
@@ -406,28 +412,19 @@
               (ln === "PropertyIsGreaterThan" || ln === "PropertyIsGreaterThanOrEqualTo" ||
                ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo" ||
                ln === "PropertyIsBetween")) {
-            v = v2 = null;
-            if (ln === "PropertyIsGreaterThan" || ln === "PropertyIsLessThan") {
-              // strict operators cannot use the inclusive (gte/lte) period parameter,
-              // so emit an exclusive range clause on the modified field instead
-              v = self._getPropertyLiteral(childInfo);
-              self._appendQ("sys_modified_dt:"+(ln === "PropertyIsGreaterThan" ? ">" : "<")+self._quote(v));
-              ln = "ignore";
-              v = null;
-            } else if (ln === "PropertyIsGreaterThanOrEqualTo") {
-              v = self._getPropertyLiteral(childInfo);
-            } else if (ln === "PropertyIsLessThan" || ln === "PropertyIsLessThanOrEqualTo") {
-              v2 = self._getPropertyLiteral(childInfo);
-            } else if (ln === "PropertyIsBetween") {
+            // emit a query-string clause so the predicate keeps its Boolean scope (And/Or/Not)
+            if (ln === "PropertyIsBetween") {
               var bounds = self._getBetweenBoundaries(childInfo);
-              v = bounds.lower;
-              v2 = bounds.upper;
-            }
-            if (typeof v === "string" && v.trim().length > 0) {
-              self.modifiedFrom = v.trim();
-            }
-            if (typeof v2 === "string" && v2.trim().length > 0) {
-              self.modifiedTo = v2.trim();
+              self._appendQ("sys_modified_dt:["+self._quote(bounds.lower)+" TO "+self._quote(bounds.upper)+"]");
+            } else {
+              var modOps = {
+                "PropertyIsGreaterThan": ">",
+                "PropertyIsGreaterThanOrEqualTo": ">=",
+                "PropertyIsLessThan": "<",
+                "PropertyIsLessThanOrEqualTo": "<="
+              };
+              v = self._getPropertyLiteral(childInfo);
+              self._appendQ("sys_modified_dt:"+modOps[ln]+self._quote(v));
             }
             ln = "ignore";
           }
