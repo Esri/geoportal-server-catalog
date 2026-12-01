@@ -267,6 +267,8 @@
         idOws.put(this.task,idOws.OWSCODE_InvalidParameterValue,"PropertyName",idMsg);
         throw new Error("OWSException");
       }
+      // analyzed text fields compare tokens; use the .keyword subfield to compare whole values
+      if (name === "title" || /_txt$/.test(name)) name = name+".keyword";
       return name;
     }},
 
