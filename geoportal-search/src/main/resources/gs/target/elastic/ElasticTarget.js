@@ -406,6 +406,11 @@
         return null;
       };
 
+      // dynamically mapped keyword (_s) fields may be absent from the index
+      var isDynamicKeyword = function(field) {
+        return /_s$/.test(field);
+      };
+
       var sort = [], sortOptions = task.request.getSortOptions();
       if (Array.isArray(sortOptions)) {
         sortOptions.forEach(function(sortOption){
@@ -416,6 +421,8 @@
             var keywordField = getKeywordField(field);
             if (keywordField) {
               option[keywordField] = {"order": order || "asc", "unmapped_type": "keyword"};
+            } else if (isDynamicKeyword(field)) {
+              option[field] = {"order": order || "asc", "unmapped_type": "keyword"};
             } else if (order) {
               option[field] = order;
             } else {
