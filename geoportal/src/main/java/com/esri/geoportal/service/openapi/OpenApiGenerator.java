@@ -869,7 +869,7 @@ public class OpenApiGenerator {
     ObjectNode responses = nf.objectNode();
     List<String> produces = new ArrayList<>(info.produces);
     if (docs.isEmpty()) {
-      ObjectNode r = responses.putObject("200").put("description","Successful operation");
+      ObjectNode r = responses.putObject("default").put("description","Operation response");
       if (!produces.isEmpty()) {
         ObjectNode content = r.putObject("content");
         for (String mt: produces) content.putObject(mt);
