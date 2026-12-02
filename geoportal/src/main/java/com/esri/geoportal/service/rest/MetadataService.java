@@ -500,7 +500,7 @@ public class MetadataService {
       description = "Only available if appui.edit.setField.allow is true (config.properties). sys_ and src_ fields cannot be set.",
       parameters = {
         @Parameter(name = "field", in = ParameterIn.QUERY, required = true, description = "The field name", example = "myField_s"),
-        @Parameter(name = "value", in = ParameterIn.QUERY, description = "The value (a JSON array or object is supported, empty or null clears the field)"),
+        @Parameter(name = "value", in = ParameterIn.QUERY, required = true, allowEmptyValue = true, description = "The value (a JSON array or object is supported; an empty string or the literal 'null' clears the field)"),
         @Parameter(name = "id", in = ParameterIn.QUERY, description = DOC_SEL_ID),
         @Parameter(name = "owner", in = ParameterIn.QUERY, description = DOC_SEL_OWNER),
         @Parameter(name = "sourceUri", in = ParameterIn.QUERY, description = DOC_SEL_SRCURI),
