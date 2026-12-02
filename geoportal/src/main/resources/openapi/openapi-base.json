@@ -13,8 +13,7 @@
   "security": [
     { "bearerAuth": [] },
     { "oauth2": [] },
-    { "basicAuth": [] },
-    {}
+    { "basicAuth": [] }
   ],
   "tags": [
     { "name": "AUTHENTICATION", "description": "Token generation and external authentication" },   

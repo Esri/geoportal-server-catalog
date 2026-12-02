@@ -1147,6 +1147,83 @@ public class OpenApiGenerator {
 
   /* ======================================================================= */
 
+  /** An access rule derived from the server security configuration. */
+  private static class AccessRule {
+    final String pattern;
+    final Set<String> methods; // upper case, null for any method
+    final boolean anonymous;
+    AccessRule(String pattern, Set<String> methods, boolean anonymous) {
+      this.pattern = pattern;
+      this.methods = methods;
+      this.anonymous = anonymous;
+    }
+  }
+
+  /**
+   * Load the access rules in the order evaluated by the server
+   * (public endpoints first, then the secured endpoint rules).
+   * Rules requiring authentication or roles are anonymous=false.
+   * Returns null if the security configuration is not available.
+   */
+  private List<AccessRule> loadAccessRules() {
+    try {
+      org.springframework.context.ApplicationContext ctx =
+          com.esri.geoportal.context.GeoportalContext.getInstance().getApplicationContext();
+      if (ctx == null) return null;
+      List<AccessRule> rules = new ArrayList<>();
+      for (String p: ctx.getBean(com.esri.geoportal.security.ConfigProperties.class).getPublicEndpointsList()) {
+        rules.add(new AccessRule(p,null,true));
+      }
+      com.esri.geoportal.security.SecurityEndPointProp props =
+          ctx.getBean(com.esri.geoportal.security.SecurityEndPointProp.class);
+      if (props.getSecuredEndpoints() != null) {
+        for (com.esri.geoportal.security.EndpointSecurityConfig c: props.getSecuredEndpoints()) {
+          if (c == null || c.getPattern() == null || c.getPattern().trim().isEmpty()) continue;
+          String roles = (c.getRoles() == null) ? "" : c.getRoles().trim();
+          if (roles.isEmpty()) continue; // not enforced by the server
+          Set<String> methods = null;
+          if (c.getMethod() != null && !c.getMethod().trim().isEmpty()) {
+            methods = new HashSet<>();
+            for (String m: c.getMethod().split(",")) methods.add(m.trim().toUpperCase());
+          }
+          rules.add(new AccessRule(c.getPattern().trim(),methods,"permitAll".equalsIgnoreCase(roles)));
+        }
+      }
+      return rules;
+    } catch (Throwable t) {
+      LOGGER.warn("OpenAPI: unable to read the security configuration, all operations will require authentication: "+t);
+      return null;
+    }
+  }
+
+  /**
+   * Declare anonymous access (<code>security: []</code>) on the operations that the server
+   * permits without authentication. Operations that already declare their own security keep it,
+   * and all others inherit the global authentication requirement.
+   */
+  private void applyAnonymousAccess() {
+    List<AccessRule> rules = loadAccessRules();
+    if (rules == null || rules.isEmpty()) return;
+    org.springframework.util.AntPathMatcher matcher = new org.springframework.util.AntPathMatcher();
+    for (Map.Entry<String,ObjectNode> pe: paths.entrySet()) {
+      String concrete = PATH_TEMPLATE.matcher(pe.getKey()).replaceAll("x");
+      Iterator<Map.Entry<String,JsonNode>> it = pe.getValue().fields();
+      while (it.hasNext()) {
+        Map.Entry<String,JsonNode> op = it.next();
+        String method = op.getKey().toUpperCase();
+        if (!HTTP_METHOD_ORDER.contains(op.getKey()) || !op.getValue().isObject()) continue;
+        ObjectNode opNode = (ObjectNode)op.getValue();
+        if (opNode.has("security")) continue;
+        for (AccessRule r: rules) {
+          if (r.methods != null && !r.methods.contains(method)) continue;
+          if (!matcher.match(r.pattern,concrete)) continue;
+          if (r.anonymous) opNode.putArray("security");
+          break; // first matching rule wins, as on the server
+        }
+      }
+    }
+  }
+
   private ArrayNode buildSecurity(SecurityRequirement[] requirements) {
     ArrayNode a = nf.arrayNode();
     for (SecurityRequirement r: requirements) {
