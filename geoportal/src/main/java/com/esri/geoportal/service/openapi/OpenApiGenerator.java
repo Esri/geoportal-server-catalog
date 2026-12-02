@@ -491,8 +491,21 @@ public class OpenApiGenerator {
             if (rp != null) {
               if (Map.class.isAssignableFrom(p.getType()) && rp.name().isEmpty()) continue;
               String dv = ValueConstants.DEFAULT_NONE.equals(rp.defaultValue()) ? null : rp.defaultValue();
-              info.parameters.add(buildParameter(nvl(rp.name(),fallbackName),"query",p.getType(),
-                  p.getParameterizedType(),dv,rp.required() && dv == null,doc));
+              if (!rm.name().equals("GET") && info.consumes.contains(FORM_MEDIA_TYPE)
+                  && !p.getType().equals(org.springframework.web.multipart.MultipartFile.class)) {
+                // an operation consuming a form: the parameter is sent within the request body,
+                // not in the URL (keeps secrets such as tokens out of URLs and access logs)
+                ObjectNode schema = schemaForType(p.getType(),p.getParameterizedType());
+                if (dv != null) schema.set("default",convertValue(dv,schema));
+                if (doc != null) {
+                  schema = applySchema(schema,doc.schema());
+                  if (!doc.description().isEmpty()) schema.put("description",doc.description());
+                }
+                info.formFields.put(nvl(rp.name(),fallbackName),schema);
+              } else {
+                info.parameters.add(buildParameter(nvl(rp.name(),fallbackName),"query",p.getType(),
+                    p.getParameterizedType(),dv,rp.required() && dv == null,doc));
+              }
             } else if (pv != null) {
               info.parameters.add(buildParameter(nvl(pv.name(),fallbackName),"path",p.getType(),
                   p.getParameterizedType(),null,true,doc));

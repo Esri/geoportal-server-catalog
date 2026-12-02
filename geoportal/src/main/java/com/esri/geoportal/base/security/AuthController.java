@@ -29,7 +29,7 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
-    @PostMapping("/arcgis")
+    @PostMapping(path = "/arcgis", consumes = "application/x-www-form-urlencoded")
     @ResponseBody
     @Operation(operationId = "authArcgis",
         summary = "Exchange an ArcGIS token for a Geoportal JWT token.",
