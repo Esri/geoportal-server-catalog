@@ -1,0 +1,207 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Esri Geoportal Server",
+    "description": "OpenAPI documentation for Geoportal Server. To call secured endpoints, use **Authorize**: either obtain a JWT with the OAuth2 client credentials flow, paste an existing bearer token",
+    "version": "4.1.0",
+    "contact": { "name": "Esri", "email": "portal@esri.com" },
+    "license": { "name": "Apache 2.0", "url": "http://www.apache.org/licenses/LICENSE-2.0.html" }
+  },
+  "servers": [
+    { "url": "${serverUrl}", "description": "This Geoportal Server" }
+  ],
+  "security": [
+    { "bearerAuth": [] },
+    { "oauth2": [] },
+    { "basicAuth": [] },
+    {}
+  ],
+  "tags": [
+    { "name": "AUTHENTICATION", "description": "Token generation and external authentication" },   
+    { "name": "STAC", "description": "SpatioTemporal Asset Catalog (STAC) API" },
+    { "name": "OGCRECORDS", "description": "OGC API - Records" },
+    { "name": "OPENSEARCH", "description": "OpenSearch API" },
+    { "name": "CSW", "description": "OGC Catalogue Service for the Web (CSW 2.0.2 / 3.0.0)" },
+    { "name": "MCP", "description": "Model Context Protocol endpoint (JSON-RPC over HTTP)" },
+    { "name": "DCAT", "description": "DCAT-US 1.1 catalog" },
+    { "name": "DCAT3", "description": "DCAT-US 3.0 streaming endpoints" },
+	{ "name": "REST", "description": "Geoportal REST API (rest/geoportal, rest/metadata)" },
+    { "name": "ELASTIC", "description": "Proxy to the Elasticsearch/OpenSearch cluster" }
+  ],
+  "paths": {
+    "/oauth2/token": {
+      "post": {
+        "tags": ["AUTHENTICATION"],
+        "summary": "Generate a Geoportal JWT token",
+        "description": "Generates a Geoportal JWT access token for API access using the OAuth 2.0 client_credentials grant type. Supply the generated access_token as a bearer token (Authorization: Bearer <token>) with each subsequent request.",
+        "operationId": "oauth2Token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "client_id", "client_secret"],
+                "properties": {
+                  "grant_type": { "type": "string", "enum": ["client_credentials"], "default": "client_credentials", "description": "Grant type, always client_credentials" },
+                  "client_id": { "type": "string", "description": "Client id" },
+                  "client_secret": { "type": "string", "format": "password", "description": "Client secret" },
+                  "scope": { "type": "string", "enum": ["api.read", "api.write"], "default": "api.write", "description": "Scope for the token" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": { "type": "string" },
+                    "token_type": { "type": "string", "example": "Bearer" },
+                    "expires_in": { "type": "integer" },
+                    "scope": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Invalid client credentials" }
+        }
+      }
+    },
+    "/elastic/_search": {
+      "post": {
+        "tags": ["ELASTIC"],
+        "summary": "Search the index (proxied to Elasticsearch/OpenSearch)",
+        "description": "HTTP requests to /elastic/* are proxied to the Elasticsearch/OpenSearch cluster. POST a query using the Query DSL (aggregations are also supported).",
+        "operationId": "elasticSearch",
+        "parameters": [          
+          { "name": "pretty", "in": "query", "description": "For an indented response", "schema": { "type": "boolean" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" },
+              "example": { "query": { "match_all": {} }, "size": 10 }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Search response", "content": { "application/json": {} } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Geoportal JWT access token (see POST /oauth2/token)"
+      },
+      "oauth2": {
+        "type": "oauth2",
+        "description": "OAuth 2.0 client credentials",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "${contextPath}/oauth2/token",
+            "scopes": {
+              "api.read": "Read access",
+              "api.write": "Write access"
+            }
+          }
+        }
+      },
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Geoportal username and password"
+      }
+    },
+    "schemas": {
+      "ElasticQuery": {
+        "type": "object",
+        "description": "Elasticsearch/OpenSearch Query DSL",
+        "additionalProperties": true,
+        "example": { "query": { "term": { "fileid": "myfileid" } } }
+      },
+      "STACSearchRequest": {
+        "type": "object",
+        "description": "https://api.stacspec.org/v1.0.0/item-search/#tag/Item-Search/operation/postItemSearch",
+        "properties": {
+          "collections": { "type": "array", "items": { "type": "string" } },
+          "ids": { "type": "array", "items": { "type": "string" } },
+          "bbox": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 6, "example": [-180, -90, 180, 90] },
+          "intersects": { "type": "object", "description": "GeoJSON geometry" },
+          "datetime": { "type": "string", "example": "2023-06-12T23:20:50Z/.." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 10 },
+          "filter": { "description": "CQL2 filter (cql2-json object or cql2-text string)" },
+          "filter-lang": { "type": "string", "enum": ["cql2-json", "cql2-text"] },
+          "query": { "type": "object", "description": "STAC query extension" },
+          "outCRS": { "type": "string", "example": "EPSG:3857" }
+        }
+      },
+      "STACCollection": {
+        "type": "object",
+        "description": "https://github.com/radiantearth/stac-spec/blob/master/collection-spec/collection-spec.md",
+        "additionalProperties": true,
+        "required": ["id", "type", "stac_version", "description", "license", "extent", "links"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string", "enum": ["Collection"] },
+          "stac_version": { "type": "string", "example": "1.0.0" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "license": { "type": "string" },
+          "extent": { "type": "object" },
+          "links": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "STACItem": {
+        "type": "object",
+        "description": "https://github.com/radiantearth/stac-spec/blob/master/item-spec/item-spec.md",
+        "additionalProperties": true,
+        "required": ["type", "stac_version", "id", "geometry", "properties", "links", "assets"],
+        "properties": {
+          "type": { "type": "string", "enum": ["Feature"] },
+          "stac_version": { "type": "string", "example": "1.0.0" },
+          "id": { "type": "string" },
+          "collection": { "type": "string" },
+          "geometry": { "type": "object", "nullable": true },
+          "bbox": { "type": "array", "items": { "type": "number" } },
+          "properties": { "type": "object" },
+          "links": { "type": "array", "items": { "type": "object" } },
+          "assets": { "type": "object" }
+        }
+      },
+      "JsonRpcError": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "integer" },
+          "message": { "type": "string" },
+          "data": {}
+        }
+      },
+      "JsonRpcMessage": {
+        "type": "object",
+        "required": ["jsonrpc"],
+        "properties": {
+          "jsonrpc": { "type": "string", "default": "2.0" },
+          "id": { "type": "string", "description": "Client-generated correlation id (absent for notifications)" },
+          "method": { "type": "string", "enum": ["initialize", "tools/list", "tools/call"] },
+          "params": { "type": "object", "additionalProperties": true },
+          "result": { "type": "object", "additionalProperties": true },
+          "error": { "$ref": "#/components/schemas/JsonRpcError" }
+        }
+      }
+    }
+  }
+}

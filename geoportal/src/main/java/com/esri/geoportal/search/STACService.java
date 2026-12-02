@@ -40,6 +40,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import com.esri.geoportal.base.util.JsonUtil;
 import com.esri.geoportal.base.util.ResourcePath;
 import com.esri.geoportal.base.util.exception.InvalidParameterException;
@@ -93,9 +100,23 @@ import net.minidev.json.parser.ParseException;
  * @author cont_anki
  *
  */
+@Tag(name = "STAC")
 @ApplicationPath("stac")
 @Path("")
 public class STACService extends Application {
+
+	/* OpenAPI documentation constants */
+	static final String DOC_OUTCRS = "CRS to return the geometries in";
+	static final String DOC_COLLECTION_ID = "The collection id";
+	static final String DOC_ITEM_ID = "The STAC item id";
+	static final String DOC_LIMIT = "The number of items to return. Minimum = 1. Maximum = 10000. Default = 10.";
+	static final String DOC_BBOX = "Only items that have a geometry that intersects the bounding box are selected (xmin,ymin,xmax,ymax).";
+	static final String DOC_DATETIME = "Either a date-time or an interval, open or closed (RFC 3339). Open intervals are expressed using double-dots.";
+	static final String DOC_SEARCH_AFTER = "Paging cursor (from the 'next' link of a previous response)";
+	static final String DOC_QUERY = "STAC query extension (JSON)";
+	static final String DOC_ASYNC = "If true, returns immediately and the item is processed in the background";
+	static final String DOC_COLLECTION_SPEC = "https://github.com/radiantearth/stac-spec/blob/master/collection-spec/collection-spec.md";
+	static final String DOC_ITEM_SPEC = "https://github.com/radiantearth/stac-spec/blob/master/item-spec/item-spec.md";
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(STACService.class);
 	private final ElasticContext ec = GeoportalContext.getInstance().getElasticContext();
@@ -141,6 +162,7 @@ public class STACService extends Application {
    */
   @GET
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "stacLandingPage", summary = "Landing page for the Geoportal Server STAC API.")
 	public Response get(@Context HttpServletRequest hsr) {
 		String response;
 		Status status = Response.Status.OK;
@@ -160,6 +182,7 @@ public class STACService extends Application {
 	@GET
 	@Path("/conformance")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "stacConformance", summary = "Provides information on STAC API conformance.")
 	public Response getConformance(@Context HttpServletRequest hsr) {
 		String responseJSON;
 		Status status = Response.Status.OK;
@@ -181,6 +204,7 @@ public class STACService extends Application {
 	@GET
 	@Path("/api")
 	@Produces("application/vnd.oai.openapi+json;version=3.0")
+	@Operation(operationId = "stacApi", summary = "The STAC API definition (OpenAPI).")
 	public Response getApi(@Context HttpServletRequest hsr) {
 		String responseJSON;
 		Status status = Response.Status.OK;
@@ -200,6 +224,7 @@ public class STACService extends Application {
 	@GET
 	@Path("/queryables")
 	@Produces("application/schema+json")
+	@Operation(operationId = "stacQueryables", summary = "Provides information on STAC API queryables for use with the filter clause.")
 	public Response getQueryable(@Context HttpServletRequest hsr) {
 		String responseJSON;
 		Status status = Response.Status.OK;
@@ -219,6 +244,14 @@ public class STACService extends Application {
 	@GET
 	@Path("/collections")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "stacCollections", summary = "The list of STAC collections.",
+	    parameters = {
+	      @Parameter(name = "limit", description = "The number of collections to return (1 - 10000)", schema = @Schema(minimum = "0", maximum = "10000")),
+	      @Parameter(name = "f", description = "Output format of the collections list", example = "geojson"),
+	      @Parameter(name = "outCRS", description = DOC_OUTCRS, example = "EPSG:3857"),
+	      @Parameter(name = "includeNonStac", description = "Include non STAC (Geoportal) collections"),
+	      @Parameter(name = "collectionDefaultsOnly", description = "Return the collection defaults only")
+	    })
 	public Response getCollections(@Context HttpServletRequest hsr, 
           @QueryParam("limit") int limit, 
           @QueryParam("f") String f,
@@ -358,6 +391,9 @@ public class STACService extends Application {
 	@Path("/collections")
 	@Produces(MediaType.APPLICATION_JSON)
 	@Consumes({ MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN })
+	@Operation(operationId = "stacAddCollection", summary = "Add a STAC collection to the Geoportal catalog.",
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = DOC_COLLECTION_SPEC,
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(ref = "STACCollection"))))
 	public Response addCollection(@Context HttpServletRequest hsr,@RequestBody String body) {	
 		String responseJSON;
 		Status status = null;
@@ -402,6 +438,9 @@ public class STACService extends Application {
 	@Path("/collections")
 	@Produces(MediaType.APPLICATION_JSON)
 	@Consumes({ MediaType.APPLICATION_JSON })
+	@Operation(operationId = "stacUpdateCollection", summary = "Update a STAC collection.",
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = DOC_COLLECTION_SPEC,
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(ref = "STACCollection"))))
 	public Response updateCollection(@Context HttpServletRequest hsr,@RequestBody String body) {	
 		String responseJSON;		
 		Status status = null;
@@ -444,6 +483,8 @@ public class STACService extends Application {
 	@GET
 	@Path("/allCollections/{collectionId}")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "stacGetAnyCollection", summary = "Get a collection (STAC or non STAC Geoportal collection).",
+	    parameters = @Parameter(name = "collectionId", description = DOC_COLLECTION_ID))
 	public Response getAllCollection(@Context HttpServletRequest hsr,
 			@PathParam("collectionId") String collectionId) {
     
@@ -477,6 +518,11 @@ public class STACService extends Application {
 	@GET
 	@Path("/collections/{collectionId}")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "stacGetCollection", summary = "Get a STAC collection.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "outCRS", description = DOC_OUTCRS, example = "EPSG:3857")
+	    })
 	public Response getCollectionMetadata(@Context HttpServletRequest hsr,
 			@PathParam("collectionId") String collectionId,
       @QueryParam("outCRS") String outCRS) {
@@ -548,7 +594,10 @@ public class STACService extends Application {
   @GET
 	@Path("/collections/{collectionId}/queryables")
 	@Produces("application/schema+json")
-  public Response getCollectionQueryables(
+  @Operation(operationId = "stacCollectionQueryables",
+	    summary = "Provides information on STAC API queryables for use with the filter clause on this specific collection.",
+	    parameters = @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"))
+	public Response getCollectionQueryables(
           @Context HttpServletRequest hsr, 
           @PathParam("collectionId") String collectionId) throws UnsupportedEncodingException {
 
@@ -571,6 +620,16 @@ public class STACService extends Application {
 	@GET
 	@Path("/collections/{collectionId}/items")
 	@Produces("application/geo+json")
+	@Operation(operationId = "stacGetItems", summary = "The items of a STAC collection.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "limit", description = DOC_LIMIT, schema = @Schema(minimum = "0", maximum = "10000")),
+	      @Parameter(name = "bbox", description = DOC_BBOX, example = "-171.791110603,18.91619,-66.96466,71.3577635769"),
+	      @Parameter(name = "datetime", description = DOC_DATETIME, example = "2023-06-12T23:20:50Z/.."),
+	      @Parameter(name = "search_after", description = DOC_SEARCH_AFTER),
+	      @Parameter(name = "outCRS", description = DOC_OUTCRS, example = "EPSG:3857"),
+	      @Parameter(name = "query", description = DOC_QUERY)
+	    })
 	public Response getItems(@Context HttpServletRequest hsr, 
           @PathParam("collectionId") String collectionId,
           @QueryParam("limit") int limit, 
@@ -667,6 +726,12 @@ public class STACService extends Application {
 	@GET
 	@Path("collections/{collectionId}/items/{id}")
 	@Produces("application/geo+json")
+	@Operation(operationId = "stacGetItem", summary = "Get a STAC item.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "id", description = DOC_ITEM_ID),
+	      @Parameter(name = "outCRS", description = DOC_OUTCRS, example = "EPSG:3857")
+	    })
 	public Response getItem(@Context HttpServletRequest hsr, 
           @PathParam("collectionId") String collectionId,
           @PathParam("id") String id, 
@@ -736,6 +801,12 @@ public class STACService extends Application {
 	@DELETE
 	@Path("collections/{collectionId}/items")
 	@Produces("application/json")
+	@Operation(operationId = "stacDeleteItems", summary = "Delete STAC collection items.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID),
+	      @Parameter(name = "ids", description = "Comma separated list of STAC item ids", example = "test_87,test_88"),
+	      @Parameter(name = "deleteCollection", description = "If true, the collection is also deleted (cannot be used with ids). Default is false.")
+	    })
 	public Response deleteCollectionItems(@Context HttpServletRequest hsr, 
 			@PathParam("collectionId") String collectionId, 
       @QueryParam("ids") String idList,
@@ -779,6 +850,9 @@ public class STACService extends Application {
 	@DELETE
 	@Path("collections/{collectionId}")
 	@Produces("application/json")
+	@Operation(operationId = "stacDeleteCollection", summary = "Delete a collection.",
+	    description = "For a STAC collection, all items of the collection are deleted as well.",
+	    parameters = @Parameter(name = "collectionId", description = DOC_COLLECTION_ID))
 	public Response deleteCollection(@Context HttpServletRequest hsr, @PathParam("collectionId") String collectionId)
 	{
 		String responseJSON;		
@@ -832,6 +906,11 @@ public class STACService extends Application {
 	@DELETE
 	@Path("collections/{collectionId}/items/{id}")
 	@Produces("application/json")
+	@Operation(operationId = "stacDeleteItem", summary = "Delete a STAC item.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID),
+	      @Parameter(name = "id", description = DOC_ITEM_ID)
+	    })
 	public Response deleteItemById(@Context HttpServletRequest hsr, @PathParam("collectionId") String collectionId,
 			@PathParam("id") String id) {
 		String responseJSON = null;
@@ -887,6 +966,24 @@ public class STACService extends Application {
 	@GET
 	@Produces("application/geo+json")
 	@Path("/search")
+	@Operation(operationId = "stacSearch", summary = "Retrieve items matching filters.",
+	    description = "Intended as a shorthand API for simple queries.",
+	    parameters = {
+	      @Parameter(name = "collections", description = "Comma separated list of collection ids", example = "metadata"),
+	      @Parameter(name = "ids", description = "Comma separated list of item ids", example = "LC80100252015082LGN00,LC80100252014287LGN00"),
+	      @Parameter(name = "limit", description = DOC_LIMIT, schema = @Schema(minimum = "0", maximum = "10000")),
+	      @Parameter(name = "bbox", description = DOC_BBOX, example = "-171.791110603,18.91619,-66.96466,71.3577635769"),
+	      @Parameter(name = "intersects", description = "A GeoJSON geometry; only items intersecting the geometry are selected"),
+	      @Parameter(name = "datetime", description = DOC_DATETIME, example = "2023-06-12T23:20:50Z/.."),
+	      @Parameter(name = "updated", description = "Filter on the updated date-time (RFC 3339, interval supported)"),
+	      @Parameter(name = "created", description = "Filter on the created date-time (RFC 3339, interval supported)"),
+	      @Parameter(name = "status", description = "Item status", schema = @Schema(allowableValues = {"active","inactive"})),
+	      @Parameter(name = "filter", description = "A CQL2 filter on STAC item properties, for example status='active'"),
+	      @Parameter(name = "filter-lang", description = "The filter language", schema = @Schema(allowableValues = {"cql2-text","cql2-json"})),
+	      @Parameter(name = "query", description = DOC_QUERY),
+	      @Parameter(name = "search_after", description = DOC_SEARCH_AFTER),
+	      @Parameter(name = "outCRS", description = DOC_OUTCRS, example = "EPSG:3857")
+	    })
 	public Response search(@Context HttpServletRequest hsr, @QueryParam("limit") int limit,
 			@QueryParam("bbox") String bbox, @QueryParam("intersects") String intersects,
 			@QueryParam("datetime") String datetime, @QueryParam("updated") String updated, @QueryParam("created") String created, @QueryParam("ids") String idList,
@@ -1018,6 +1115,13 @@ public class STACService extends Application {
 	@Produces("application/geo+json")
 	@Path("/search")
 	@Consumes({ MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.WILDCARD })
+	@Operation(operationId = "stacSearchPost", summary = "Retrieve items matching filters (POST).",
+	    description = "Intended as the standard, full-featured query API.",
+	    parameters = @Parameter(name = "search_after", description = DOC_SEARCH_AFTER),
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+	        description = "https://api.stacspec.org/v1.0.0/item-search/#tag/Item-Search/operation/postItemSearch",
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(ref = "STACSearchRequest"),
+	            examples = @ExampleObject(value = "{\"collections\":[\"metadata\"],\"bbox\":[-180,-90,180,90],\"limit\":10}"))))
 	public Response search(@Context HttpServletRequest hsr, @RequestBody String body,
 			@QueryParam("search_after") String search_after) throws UnsupportedEncodingException {
 		String responseJSON;
@@ -1204,6 +1308,13 @@ public class STACService extends Application {
 	@Produces("application/json")
 	@Path("/collections/{collectionId}/items")
 	@Consumes({ MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.WILDCARD })
+	@Operation(operationId = "stacAddItem", summary = "Add a STAC item (or a FeatureCollection of items) to a collection.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "async", description = DOC_ASYNC)
+	    },
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = DOC_ITEM_SPEC,
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(ref = "STACItem"))))
 	public Response item(@Context HttpServletRequest hsr,@PathParam("collectionId") String collectionId, 
 			@RequestBody String body, @QueryParam("async") boolean async)throws Exception {
     String responseJSON;		
@@ -1250,6 +1361,14 @@ public class STACService extends Application {
 	@Produces("application/json")
 	@Path("/collections/{collectionId}/items/{featureId}")
 	@Consumes({ MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.WILDCARD })
+	@Operation(operationId = "stacUpdateItem", summary = "Update (replace) a STAC item.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "featureId", description = DOC_ITEM_ID),
+	      @Parameter(name = "async", description = DOC_ASYNC)
+	    },
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = DOC_ITEM_SPEC,
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(ref = "STACItem"))))
 	public Response updateItem(@Context HttpServletRequest hsr,
                               @PathParam("collectionId") String collectionId, 
                               @PathParam("featureId") String featureId,
@@ -1317,6 +1436,15 @@ public class STACService extends Application {
 	@Produces("application/json")
 	@Path("/collections/{collectionId}/items/{featureId}")
 	@Consumes({ MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.WILDCARD })
+	@Operation(operationId = "stacPatchItem", summary = "Update parts of a STAC item.",
+	    parameters = {
+	      @Parameter(name = "collectionId", description = DOC_COLLECTION_ID, example = "metadata"),
+	      @Parameter(name = "featureId", description = DOC_ITEM_ID),
+	      @Parameter(name = "async", description = DOC_ASYNC)
+	    },
+	    requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+	        description = "The parts of the STAC item to update",
+	        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = "object"))))
 	public Response patchItem(@Context HttpServletRequest hsr,
                             @PathParam("collectionId") String collectionId, 
                             @PathParam("featureId") String featureId,

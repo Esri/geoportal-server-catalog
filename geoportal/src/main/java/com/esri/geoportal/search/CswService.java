@@ -31,12 +31,40 @@ import jakarta.ws.rs.core.SecurityContext;
 
 import com.esri.geoportal.context.AppUser;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * CSW service provider.
  */
+@Tag(name = "CSW")
 @ApplicationPath("csw")
 @Path("")
 public class CswService extends Application {
+
+  /* OpenAPI documentation constants */
+  static final String DOC_GETRECORDS_EXAMPLE = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+      + "<csw:GetRecords xmlns:csw=\"http://www.opengis.net/cat/csw/2.0.2\" xmlns:ogc=\"http://www.opengis.net/ogc\"\n"
+      + "  xmlns:gml=\"http://www.opengis.net/gml\" service=\"CSW\" version=\"2.0.2\" resultType=\"results\" startPosition=\"1\" maxRecords=\"10\">\n"
+      + "  <csw:Query typeNames=\"csw:Record\">\n"
+      + "    <csw:ElementSetName>summary</csw:ElementSetName>\n"
+      + "    <csw:Constraint version=\"1.1.0\">\n"
+      + "      <ogc:Filter>\n"
+      + "        <ogc:PropertyIsLike wildCard=\"*\" escape=\"\\\" singleChar=\"?\">\n"
+      + "          <ogc:PropertyName>AnyText</ogc:PropertyName>\n"
+      + "          <ogc:Literal>data</ogc:Literal>\n"
+      + "        </ogc:PropertyIsLike>\n"
+      + "      </ogc:Filter>\n"
+      + "    </csw:Constraint>\n"
+      + "  </csw:Query>\n"
+      + "</csw:GetRecords>";
 
   @Override
   public Set<Class<?>> getClasses() {
@@ -46,6 +74,30 @@ public class CswService extends Application {
   }
 
   @GET
+  @Operation(operationId = "cswGet",
+      summary = "CSW request (KVP).",
+      description = "Supports GetCapabilities, DescribeRecord, GetRecords and GetRecordById. "
+          + "Examples: csw?service=CSW&request=GetCapabilities&version=3.0.0, "
+          + "csw?service=CSW&request=GetRecords&q=*:*, csw?service=CSW&request=GetRecordById&id={id}. "
+          + "GetRecords also supports the OpenSearch parameters (q, bbox, time, start, num ...).",
+      parameters = {
+        @Parameter(name = "service", in = ParameterIn.QUERY, description = "The OGC service type",
+            schema = @Schema(allowableValues = {"CSW"}, defaultValue = "CSW")),
+        @Parameter(name = "request", in = ParameterIn.QUERY, description = "The CSW request",
+            schema = @Schema(allowableValues = {"GetCapabilities","DescribeRecord","GetRecords","GetRecordById"}, defaultValue = "GetCapabilities")),
+        @Parameter(name = "version", in = ParameterIn.QUERY, description = "The CSW version",
+            schema = @Schema(allowableValues = {"2.0.2","3.0.0"})),
+        @Parameter(name = "id", in = ParameterIn.QUERY, description = "The record id (GetRecordById)"),
+        @Parameter(name = "elementSetName", in = ParameterIn.QUERY, description = "The element set (GetRecords, GetRecordById)",
+            schema = @Schema(allowableValues = {"brief","summary","full"})),
+        @Parameter(name = "outputSchema", in = ParameterIn.QUERY, description = "The output schema (e.g. http://www.isotc211.org/2005/gmd)"),
+        @Parameter(name = "q", in = ParameterIn.QUERY, description = "The search terms (GetRecords)"),
+        @Parameter(name = "bbox", in = ParameterIn.QUERY, description = "The bounding envelope WGS84 (bbox=xmin,ymin,xmax,ymax) (GetRecords)"),
+        @Parameter(name = "startPosition", in = ParameterIn.QUERY, description = "The starting record (GetRecords)", schema = @Schema(type = "integer")),
+        @Parameter(name = "maxRecords", in = ParameterIn.QUERY, description = "The number of records to return (GetRecords)", schema = @Schema(type = "integer"))
+      },
+      responses = @ApiResponse(responseCode = "200", description = "The CSW response",
+          content = @Content(mediaType = MediaType.APPLICATION_XML)))
   public void get(@Suspended final AsyncResponse asyncResponse, 
       @Context SecurityContext sc,
       @Context HttpServletRequest hsr) {
@@ -55,6 +107,12 @@ public class CswService extends Application {
   
   @POST
   @Consumes({MediaType.APPLICATION_FORM_URLENCODED})
+  @Operation(operationId = "cswPost",
+      summary = "CSW request (POST).",
+      description = "Post a CSW XML request (e.g. csw:GetRecords, csw:GetRecordById, csw:GetCapabilities) "
+          + "or form encoded KVP parameters (see GET /csw).",
+      responses = @ApiResponse(responseCode = "200", description = "The CSW response",
+          content = @Content(mediaType = MediaType.APPLICATION_XML)))
   public void post(@Suspended final AsyncResponse asyncResponse,
       @Context SecurityContext sc,
       @Context HttpServletRequest hsr,
@@ -65,6 +123,13 @@ public class CswService extends Application {
  
   @POST
   @Consumes({MediaType.APPLICATION_XML,MediaType.TEXT_XML,MediaType.TEXT_PLAIN,MediaType.WILDCARD})
+  @Operation(requestBody = @RequestBody(description = "A CSW XML request",
+      content = {
+        @Content(mediaType = MediaType.APPLICATION_XML, schema = @Schema(type = "string"),
+            examples = @ExampleObject(name = "GetRecords", value = DOC_GETRECORDS_EXAMPLE)),
+        @Content(mediaType = MediaType.TEXT_XML, schema = @Schema(type = "string"),
+            examples = @ExampleObject(name = "GetRecords", value = DOC_GETRECORDS_EXAMPLE))
+      }))
   public void postString(@Suspended final AsyncResponse asyncResponse,
       @Context SecurityContext sc,
       @Context HttpServletRequest hsr,
