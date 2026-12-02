@@ -87,6 +87,9 @@ public class OpenApiService extends Application {
    */
   protected Response getDocument(HttpServletRequest hsr, boolean pretty, boolean refresh) {
     try {
+      if (refresh && !hsr.isUserInRole("ADMIN")) {
+        return Response.status(Response.Status.FORBIDDEN).build();
+      }
       ObjectNode doc = getOrGenerate(refresh);
       String json = pretty
           ? MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc)
