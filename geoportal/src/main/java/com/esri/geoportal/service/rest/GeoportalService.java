@@ -29,22 +29,36 @@ import jakarta.json.JsonObjectBuilder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 
 /**
  * Handles /rest/geoportal requests.
  */
+@Tag(name = "REST")
 @Path("/geoportal")
 public class GeoportalService {
 
   @GET
+  @Operation(operationId = "getSelf",
+      summary = "Provides information on the Geoportal application itself.",
+      description = "Returns the version, index name, supported capabilities and the active user (username, roles and groups).",
+      responses = @ApiResponse(responseCode = "200", description = "Successful operation",
+          content = @Content(mediaType = MediaType.APPLICATION_JSON)))
   public Response getSelf(
       @Context SecurityContext sc,
-      @Context HttpServletRequest hsr,@QueryParam("access_token") String jwtToken,
-      @QueryParam("pretty") boolean pretty) {
+      @Context HttpServletRequest hsr,
+      @Parameter(description = "An optional access token (a bearer token in the Authorization header is preferred)")
+      @QueryParam("access_token") String jwtToken,
+      @Parameter(description = "For an indented response") @QueryParam("pretty") boolean pretty) {
     AppUser user = new AppUser(hsr,sc);
     return self(user,pretty);
   }

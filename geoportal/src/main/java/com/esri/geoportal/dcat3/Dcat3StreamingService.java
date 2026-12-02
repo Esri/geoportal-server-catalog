@@ -46,6 +46,10 @@ import com.esri.geoportal.dcat3.model.Dcat3DatasetSeries;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -73,8 +77,14 @@ import jakarta.servlet.http.HttpServletResponse;
  *
  * @see <a href="https://resources.data.gov/resources/dcat-us3/">DCAT-US 3.0</a>
  */
+@Tag(name = "DCAT3")
 @RestController
 public class Dcat3StreamingService {
+
+  /* OpenAPI documentation constants */
+  static final String DOC_PROFILE = "Optional profile (e.g. us or world)";
+  static final String DOC_SERIES_MEMBER = "When true, and the seriesMember count is less than the configured maxSeriesMemberCnt, "
+      + "lists the series members. Defaults to false.";
 
   /** Logger. */
   private static final Logger LOGGER = LoggerFactory.getLogger(Dcat3StreamingService.class);
@@ -111,6 +121,9 @@ public class Dcat3StreamingService {
    * @return the response entity
    */
   @GetMapping(path = "/dcat3.json", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3Cached", summary = "Complete cached DCAT-US 3.0 catalog.",
+      description = "Streams the complete cached DCAT-US 3.0 catalog (triggers a background build when no cache exists).",
+      parameters = @Parameter(name = "profile", description = DOC_PROFILE))
   public ResponseEntity<?> dcat3(@RequestParam(name = "profile", required = false) String profile,
           HttpServletResponse response) {
     if (!isValidProfile(profile)) {
@@ -155,6 +168,9 @@ public class Dcat3StreamingService {
    * @return a short status document
    */
   @GetMapping(path = "/dcat3/rebuild", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3Rebuild", summary = "Trigger a DCAT-US 3.0 rebuild.",
+      description = "Requires an Admin role. Starts an asynchronous rebuild of the cached DCAT-US 3.0 catalog.",
+      parameters = @Parameter(name = "profile", description = DOC_PROFILE))
   public ResponseEntity<String> rebuild(@RequestParam(name = "profile", required = false) String profile) {
     if (!isValidProfile(profile)) {
       return invalidProfileResponse();
@@ -174,6 +190,9 @@ public class Dcat3StreamingService {
    * @return the <code>dcat:Catalog</code>
    */
   @GetMapping(path = "/dcat3/catalog.json", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3Catalog", summary = "Catalog header (live).",
+      description = "Returns the dcat:Catalog header (no members).",
+      parameters = @Parameter(name = "profile", description = DOC_PROFILE))
   public ResponseEntity<?> catalog(@RequestParam(name = "profile", required = false) String profile,
           HttpServletRequest request) {
     if (!isValidProfile(profile)) {
@@ -189,6 +208,12 @@ public class Dcat3StreamingService {
    * @return the dataset
    */
   @GetMapping(path = "/dcat3/dataset/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3DatasetById", summary = "Single dcat:Dataset (live).",
+      description = "Returns a single dataset built live from the index.",
+      parameters = {
+        @Parameter(name = "id", description = "The item id"),
+        @Parameter(name = "profile", description = DOC_PROFILE)
+      })
   public ResponseEntity<?> dataset(@PathVariable("id") String id,
           @RequestParam(name = "profile", required = false) String profile,
           HttpServletRequest request) {
@@ -219,6 +244,19 @@ public class Dcat3StreamingService {
    * @return a page of the dataset list, with optional {@code next} / {@code previous} links
    */
   @GetMapping(path = "/dcat3/dataset", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3Datasets", summary = "Paged list of dcat:Dataset (live).",
+      description = "Returns one page of datasets. Supports cursor based pagination (limit, searchAfter, searchBefore) "
+          + "or from/size pagination when other search parameters are supplied. The response includes next/previous links.",
+      parameters = {
+        @Parameter(name = "profile", description = DOC_PROFILE),
+        @Parameter(name = "limit", description = "The page size (cursor based pagination)"),
+        @Parameter(name = "searchAfter", description = "Cursor: return the page after this cursor (from the 'next' link)"),
+        @Parameter(name = "searchBefore", description = "Cursor: return the page before this cursor (from the 'previous' link)"),
+        @Parameter(name = "from", description = "The starting index (from/size pagination)"),
+        @Parameter(name = "size", description = "The page size (from/size pagination)"),
+        @Parameter(name = "sort", description = "The sort option (e.g. title.keyword:asc)"),
+        @Parameter(name = "esdsl", description = "An Elasticsearch Query DSL (JSON) used to filter the datasets")
+      })
   public ResponseEntity<?> datasets(@RequestParam(name = "profile", required = false) String profile,
           @RequestParam(name = "from", required = false) Integer from,
           @RequestParam(name = "size", required = false) Integer size,
@@ -336,6 +374,11 @@ public class Dcat3StreamingService {
    * @return the dataset series (collection) list
    */
   @GetMapping(path = "/dcat3/datasetSeries", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3DatasetSeries", summary = "List of dcat:DatasetSeries (live).",
+      parameters = {
+        @Parameter(name = "profile", description = DOC_PROFILE),
+        @Parameter(name = "includeSeriesMember", description = DOC_SERIES_MEMBER)
+      })
   public ResponseEntity<?> datasetSeries(@RequestParam(name = "profile", required = false) String profile,
           @RequestParam(name = "includeSeriesMember", required = false, defaultValue = "false") boolean includeSeriesMember,
           HttpServletRequest request) {
@@ -365,6 +408,13 @@ public class Dcat3StreamingService {
    * @return the dataset series
    */
   @GetMapping(path = "/dcat3/datasetSeries/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3DatasetSeriesById", summary = "Single dcat:DatasetSeries (live).",
+      parameters = {
+        @Parameter(name = "id", description = "The series (collection) id"),
+        @Parameter(name = "members", description = "When true, lists the member datasets of the series"),
+        @Parameter(name = "includeSeriesMember", description = DOC_SERIES_MEMBER),
+        @Parameter(name = "profile", description = DOC_PROFILE)
+      })
   public ResponseEntity<?> datasetSeries(@PathVariable("id") String id,
           @RequestParam(name = "members", required = false, defaultValue = "false") boolean members,
           @RequestParam(name = "includeSeriesMember", required = false, defaultValue = "false") boolean includeSeriesMember,
@@ -394,6 +444,11 @@ public class Dcat3StreamingService {
    * @return the data service list
    */
   @GetMapping(path = "/dcat3/dataService/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(operationId = "dcat3DataServiceById", summary = "dcat:DataService entries for an item.",
+      parameters = {
+        @Parameter(name = "id", description = "The item id"),
+        @Parameter(name = "profile", description = DOC_PROFILE)
+      })
   public ResponseEntity<?> dataService(@PathVariable("id") String id,
           @RequestParam(name = "profile", required = false) String profile,
           HttpServletRequest request) {

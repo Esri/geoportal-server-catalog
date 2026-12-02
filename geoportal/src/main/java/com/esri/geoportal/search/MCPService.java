@@ -17,6 +17,14 @@ package com.esri.geoportal.search;
 
 import com.esri.geoportal.service.stac.StacContext;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import java.util.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.*;
@@ -34,6 +42,7 @@ import jakarta.ws.rs.client.Entity;
 /**
  * Minimal MCP (Model Context Protocol) adapter for the STAC API.
  */
+@Tag(name = "MCP")
 @ApplicationPath("mcp")
 @Path("")
 public class MCPService extends Application {
@@ -55,6 +64,12 @@ public class MCPService extends Application {
 
   @GET
   @Produces(MediaType.APPLICATION_JSON)
+  @Operation(operationId = "getMcp",
+      summary = "Hello MCP!",
+      description = "Basic availability check and information about the MCP endpoint.",
+      responses = @ApiResponse(responseCode = "200", description = "Endpoint information",
+          content = @Content(examples = @ExampleObject(
+              value = "{\"status\":\"ok\",\"endpoint\":\"http://localhost:8080/geoportal/mcp\",\"protocolVersion\":\"2024-11-05\"}"))))
   public Response get(@Context HttpServletRequest req) {
     // Minimal GET support per Streamable HTTP requirements.
     JSONObject ok = new JSONObject();
@@ -69,6 +84,22 @@ public class MCPService extends Application {
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
   @Produces(MediaType.APPLICATION_JSON)
+  @Operation(operationId = "postMcp",
+      summary = "Send a single MCP JSON-RPC message.",
+      description = "Send exactly one JSON-RPC 2.0 request to the MCP endpoint. Supported methods: initialize, tools/list "
+          + "and tools/call (tools: stac_search, stac_list_collections, stac_get_collection).",
+      requestBody = @RequestBody(required = true, description = "A JSON-RPC 2.0 request",
+          content = @Content(schema = @Schema(ref = "JsonRpcMessage"),
+              examples = {
+                @ExampleObject(name = "initialize", value = "{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"method\":\"initialize\"}"),
+                @ExampleObject(name = "tools/list", value = "{\"jsonrpc\":\"2.0\",\"id\":\"2\",\"method\":\"tools/list\"}"),
+                @ExampleObject(name = "tools/call", value = "{\"jsonrpc\":\"2.0\",\"id\":\"3\",\"method\":\"tools/call\",\"params\":{\"name\":\"stac_search\",\"arguments\":{\"limit\":5,\"bbox\":\"-180,-90,180,90\"}}}")
+              })),
+      responses = {
+        @ApiResponse(responseCode = "200", description = "JSON-RPC response",
+            content = @Content(schema = @Schema(ref = "JsonRpcMessage"))),
+        @ApiResponse(responseCode = "403", description = "Origin not allowed")
+      })
   public Response post(@Context HttpServletRequest req, String body) {
     // Origin validation recommended/required for Streamable HTTP security.
     if (!isOriginAllowed(req)) {
