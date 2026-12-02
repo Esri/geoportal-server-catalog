@@ -142,8 +142,8 @@
           "intersects": { "type": "object", "description": "GeoJSON geometry" },
           "datetime": { "type": "string", "example": "2023-06-12T23:20:50Z/.." },
           "limit": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 10 },
-          "filter": { "description": "CQL2 filter (cql2-json object or cql2-text string)" },
-          "filter-lang": { "type": "string", "enum": ["cql2-json", "cql2-text"] },
+          "filter": { "type": "object", "description": "CQL2 JSON filter" },
+          "filter-lang": { "type": "string", "enum": ["cql2-json"] },
           "query": { "type": "object", "description": "STAC query extension" },
           "outCRS": { "type": "string", "example": "EPSG:3857" }
         }
