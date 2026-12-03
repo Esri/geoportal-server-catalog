@@ -1,5 +1,17 @@
 Geoportal Server API
 
+OpenAPI 3 documentation
+  The OpenAPI document is generated at runtime from the REST service documentation
+  (OpenAPI annotations on the JAX-RS / Spring REST services) and is shown in the API panel
+  of the catalog web application (geoportal/api/index.html).
+    HTTP GET        geoportal/openapi/openapi.json   (?pretty=true, ?refresh=true)
+  Generator: com.esri.geoportal.service.openapi.OpenApiGenerator
+  Static content (info, security schemes, shared schemas, non REST endpoints such as
+  /oauth2/token): src/main/resources/openapi/openapi-base.json
+  To document a new endpoint, annotate the service method with @Operation / @Parameter
+  (io.swagger.v3.oas.annotations); paths, methods, parameters and media types are derived
+  from the JAX-RS / Spring mapping annotations.
+
 HTTP [any]      geoportal/elastic/*
 
 HTTP GET        geoportal/rest/geoportal

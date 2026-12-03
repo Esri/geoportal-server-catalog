@@ -31,9 +31,13 @@ import jakarta.ws.rs.core.SecurityContext;
 
 import com.esri.geoportal.context.AppUser;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Eros service provider.
  */
+@Tag(name = "EROS", description = "OpenSearch endpoint using the EROS response profile")
 @ApplicationPath("Eros")
 @Path("")
 public class ErosService extends Application {
@@ -46,6 +50,9 @@ public class ErosService extends Application {
   }
 
   @GET
+  @Operation(operationId = "erosSearch",
+      summary = "Search the catalog (EROS profile).",
+      description = "Supports the same parameters as GET /opensearch.")
   public void get(@Suspended final AsyncResponse asyncResponse,
       @Context SecurityContext sc,
       @Context HttpServletRequest hsr) {
@@ -75,6 +82,7 @@ public class ErosService extends Application {
   
   @GET
   @Path("/description")
+  @Operation(operationId = "erosDescription", summary = "The OpenSearch description document (EROS profile).")
   public void getDescription(@Suspended final AsyncResponse asyncResponse,
       @Context SecurityContext sc,
       @Context HttpServletRequest hsr) {

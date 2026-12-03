@@ -26,9 +26,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * DCAT streaming service.
  */
+@Tag(name = "DCAT")
 @RestController
 public class DcatStreamingService {
   private static final String EMPTY_DCAT_RESPONSE = """
@@ -47,6 +51,9 @@ public class DcatStreamingService {
   private DcatController dcatController;
   
   @GetMapping(path = "/dcat.json", produces = "application/json")
+  @Operation(operationId = "dcat", summary = "Complete cached DCAT-US 1.1 catalog.",
+      description = "Streams the cached DCAT-US 1.1 (Project Open Data) catalog. "
+          + "When no cache exists yet, the generation is started and an empty catalog is returned.")
   public ResponseEntity<Void> dcat(HttpServletResponse response) {
     try (OutputStream outStream = response.getOutputStream()) {
       Date lastModified = dcatCache.getLastModified();

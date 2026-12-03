@@ -20,6 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObjectBuilder;
@@ -42,6 +44,7 @@ import jakarta.ws.rs.core.Response;
  * so that AppContext.js can merge it into AppContext.appConfig, keeping references
  * like AppContext.appConfig.searchResults.numPerPage working unchanged.
  */
+@Tag(name = "REST")
 @Path("/app-config")
 public class AppConfigService {
 
@@ -50,6 +53,10 @@ public class AppConfigService {
 
   @GET
   @Produces(MediaType.APPLICATION_JSON)
+  @Operation(operationId = "getAppConfig",
+      summary = "Get the web application (client) configuration.",
+      description = "Returns the \"appui.\" properties of config.properties as a nested JSON object "
+          + "(e.g. appui.searchResults.numPerPage=10 becomes {\"searchResults\":{\"numPerPage\":10}}).")
   public Response getAppConfig() {
     try {
       Properties props = loadProperties();
