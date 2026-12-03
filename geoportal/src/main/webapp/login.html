@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <title>Geoportal Login</title>
@@ -78,8 +78,10 @@ h1 {
 require([
     "dojo/i18n!app/nls/resources",
     "dojo/dom",
+    "dojo/_base/kernel",
     "dojo/domReady!"
-], function (i18n, dom) {
+], function (i18n, dom, kernel) {
+    if (kernel.locale) document.documentElement.setAttribute("lang", kernel.locale);
     dom.byId("lblTitle").innerHTML     = i18n.login.caption;
     dom.byId("lblUsername").innerHTML  = i18n.login.username;
     dom.byId("lblPassword").innerHTML  = i18n.login.password;
