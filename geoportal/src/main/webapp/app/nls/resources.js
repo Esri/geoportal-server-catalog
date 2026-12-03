@@ -640,7 +640,10 @@ define({
 		layerListRemove:"Remove",
 		layerListFullExtent:"Full Extent"
        
+	},	
+	searchMap:{
+		map2D:"2D Map",
+		map3D:"3D Map"	
 	}
-	
   }
 });
