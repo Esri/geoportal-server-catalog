@@ -36,7 +36,8 @@ function(declare, lang, on, event, domConstruct, domClass, TitlePane, i18n) {
     postCreate: function() {
       this.inherited(arguments);
       this.toolsNode = domConstruct.create("span",{"class":"g-drop-pane-tools"});
-      this.focusNode.appendChild(this.toolsNode);
+      // keep interactive tools outside of the role="button" focus node (no focusable descendants)
+      this.titleBarNode.insertBefore(this.toolsNode,this.titleBarNode.firstChild);
 
       this.arrowIconNode = domConstruct.create("span",{
         "class":"g-drop-pane-arrow",
