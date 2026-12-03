@@ -70,10 +70,17 @@ function(declare, lang, on, event, domConstruct, domClass, TitlePane, i18n) {
           e.stopPropagation();
         })
       },this.toolsNode);
-      link.innerHTML = '<svg viewBox="0 0 24 24">' +
+      link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
         '<path d="M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z" />' +
         '</svg>';
       link.title = i18n.general.settings;
+      // unique accessible name: "Settings <pane title>"
+      link.id = this.id + "_settingsLink";
+      link.setAttribute("aria-label",i18n.general.settings);
+      if (this.titleNode) {
+        if (!this.titleNode.id) this.titleNode.id = this.id + "_titleText";
+        link.setAttribute("aria-labelledby",link.id + " " + this.titleNode.id);
+      }
       return link;
     },
 
