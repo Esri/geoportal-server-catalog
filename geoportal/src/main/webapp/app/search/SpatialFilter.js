@@ -339,7 +339,9 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
       var self = this;
       this.dropPane.stopEvents = false;
       var nd = this.relationsNode = domConstruct.create("span",{
-        "class": "g-spatial-filter-relations"
+        "class": "g-spatial-filter-relations",
+        "role": "radiogroup",
+        "aria-label": i18n.search.spatialFilter.spatialRelatonship
       },this.choicesNode);
 
       var addChoice = function(lbl,op) {

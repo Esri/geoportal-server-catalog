@@ -97,6 +97,7 @@ define({
         searchCatalog: "Search the Catalog"
       },
       spatialFilter: {
+		spatialRelatonship: "Spatial Relationship",
         label: "Map",
         any: "Any",
         intersects: "Intersects",
@@ -312,6 +313,7 @@ define({
     content: {
       updateButton: "Update",
       applyTo: {
+        groupLabel: "Apply to",
         itemLabel: "Apply change to this item only",
         ownerPattern: "Apply change to all items owned by: {name}",
         sourceUriPattern: "Apply change to all items harvested from: {name}",
