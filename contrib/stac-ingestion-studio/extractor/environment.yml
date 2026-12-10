@@ -1,0 +1,14 @@
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - rasterio=1.4
+  - gdal=3.10
+  - libgdal-jp2openjpeg=3.10
+  - pdal=2.8
+  - exiftool=13
+  - ffmpeg=7
+  - pyproj=3.7
+  - pillow=11
+  - laspy=2.6
+  - jsonschema=4

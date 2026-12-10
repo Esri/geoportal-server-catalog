@@ -1,0 +1,2 @@
+# This generated fixture deliberately pads valid JSON beyond the upload limit.
+public/test-kit-v3/07-limits/over-5mb.json -diff

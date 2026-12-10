@@ -1,0 +1,29 @@
+services:
+  studio:
+    build: .
+    image: "${STUDIO_IMAGE:-stac-ingestion-studio:local}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STUDIO_HTTP_PORT:-5182}:5182"
+    environment:
+      STUDIO_PUBLIC_ORIGIN: "${STUDIO_PUBLIC_ORIGIN:?Set the exact HTTPS origin}"
+      STUDIO_SOURCES_CONFIG: /config/sources.json
+    volumes:
+      - studio-state:/state
+      # Public release trees only; keep across image replacements and rollbacks.
+      - studio-assets:/assets
+      - type: bind
+        source: "${STUDIO_SOURCES_FILE:?Choose a reviewed source configuration file}"
+        target: /config/sources.json
+        read_only: true
+      - type: bind
+        source: "${STUDIO_IMAGERY_DIRECTORY:?Choose the approved host imagery directory}"
+        target: /imagery
+        read_only: true
+      # Docker control is host-level authority. Review before enabling this deployment.
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+volumes:
+  studio-state:
+  studio-assets:

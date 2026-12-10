@@ -1,0 +1,34 @@
+{
+  "workflows": [
+    {
+      "id": "sentinel-europe",
+      "label": "Sentinel-2 L2A pilot",
+      "targetId": "local",
+      "owner": "REPLACE_WITH_APPROVED_PUBLISHER",
+      "usernameEnv": "STUDIO_SYNC_USERNAME",
+      "passwordEnv": "STUDIO_SYNC_PASSWORD",
+      "intervalMinutes": 15,
+      "settleSeconds": 120,
+      "maxItemsPerRun": 10,
+      "source": {
+        "kind": "stac",
+        "url": "https://planetarycomputer.microsoft.com/api/stac/v1/search?collections=sentinel-2-l2a&bbox=4,51,6,54&datetime=2026-11-01T00:00:00Z/..&limit=100",
+        "allowedRoots": ["https://planetarycomputer.microsoft.com/api/stac/v1/"]
+      },
+      "collection": {
+        "type": "Collection",
+        "stac_version": "1.1.0",
+        "id": "sentinel-europe",
+        "title": "Sentinel-2 L2A pilot",
+        "description": "Example coverage and start date only. Review source licensing, provider attribution and downstream asset access before enabling.",
+        "license": "other",
+        "providers": [],
+        "extent": {
+          "spatial": {"bbox": [[4, 51, 6, 54]]},
+          "temporal": {"interval": [["2026-11-01T00:00:00Z", null]]}
+        },
+        "links": []
+      }
+    }
+  ]
+}

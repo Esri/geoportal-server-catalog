@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f5">
+  <link rel="icon" type="image/png" sizes="180x180" href="branding/stac-icon-92400a6d.png">
+  <title>STAC Ingestion Studio API explorer</title>
+  <link rel="stylesheet" href="assets/swagger-ui/swagger-ui.css">
+  <style>
+    body { margin: 0; background: #f5f6f5; }
+    .explorer-shell { box-sizing: border-box; max-width: 84rem; margin-inline: auto; padding: 24px clamp(16px, 4vw, 48px); font: .9375rem/1.55 system-ui, sans-serif; color: #252a29; }
+    .explorer-shell h1 { margin: 0; font-size: clamp(1.625rem, 3vw, 2rem); letter-spacing: -.025em; line-height: 1.2; }
+    #explorer-notice { margin: 8px 0 20px; max-width: 68ch; color: #4a5350; }
+    #explorer-notice a { color: #14665f; }
+    #explorer-meta { padding: 16px; background: #fff; border: 1px solid #d6dad8; }
+    #explorer-meta h2 { margin: 0 0 12px; font-size: 1.125rem; }
+    #explorer-meta dl { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 8px 16px; margin: 0; align-items: center; }
+    #explorer-meta dt { font-weight: 600; }
+    #explorer-meta dd { margin: 0; display: flex; gap: 8px; }
+    #explorer-meta input { flex: 1; min-width: 0; font: .8125rem/1.5 ui-monospace, monospace; padding: 8px; border: 1px solid #78817e; background: #f5f6f5; color: inherit; }
+    #explorer-meta button { font: inherit; min-height: 44px; padding-inline: 12px; border: 1px solid #14665f; background: #fff; color: #14665f; cursor: pointer; }
+    #explorer-meta button:hover { background: #eff1f0; }
+    #meta-status { margin: 8px 0 0; }
+    #meta-status:empty { display: none; }
+    @media (max-width: 680px) {
+      #explorer-meta dl { grid-template-columns: minmax(0, 1fr); }
+      #explorer-meta dt:not(:first-child) { margin-block-start: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="explorer-shell">
+    <h1>Studio API &amp; MCP</h1>
+    <p id="explorer-notice">Try requests with your signed-in Studio session, or select Authorize and use an ArcGIS OAuth
+      bearer token. See the <a href="docs/automation-api.md" target="_blank" rel="noopener noreferrer">API reference</a>.</p>
+    <section id="explorer-meta" aria-labelledby="explorer-endpoints">
+      <h2 id="explorer-endpoints">Endpoints</h2>
+      <dl>
+        <dt>Base URL</dt>
+        <dd><input id="meta-base" readonly aria-label="Base URL"><button id="meta-copy" type="button">Copy</button></dd>
+        <dt>Schema (public, no sign-in)</dt>
+        <dd><input id="meta-schema" readonly aria-label="Schema URL"></dd>
+        <dt>MCP endpoint</dt>
+        <dd><input id="meta-mcp" readonly aria-label="MCP endpoint URL"></dd>
+        <dt>OAuth protected-resource metadata</dt>
+        <dd><input id="meta-resource" readonly aria-label="OAuth protected-resource metadata URL"></dd>
+        <dt>OAuth authorization-server metadata</dt>
+        <dd><input id="meta-authserver" readonly aria-label="OAuth authorization-server metadata URL"></dd>
+      </dl>
+      <p id="meta-status" role="status"></p>
+    </section>
+  </header>
+  <div id="swagger-ui"></div>
+  <script src="assets/swagger-ui/swagger-ui-bundle.js"></script>
+  <script src="assets/swagger-ui/swagger-ui-standalone-preset.js"></script>
+  <script src="api-explorer.js"></script>
+</body>
+</html>

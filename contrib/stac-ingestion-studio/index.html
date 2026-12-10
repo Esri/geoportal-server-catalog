@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f5f6f5">
+    <link rel="icon" type="image/png" sizes="180x180" href="/branding/stac-icon-92400a6d.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/branding/stac-icon-92400a6d.png">
+    <meta name="description" content="A private, local-first prototype for preparing imagery metadata for a STAC catalog.">
+    <title>STAC Ingestion Studio</title>
+  </head>
+  <body>
+    <calcite-shell class="app-shell">
+      <header id="studio-header" class="masthead" slot="header" hidden>
+        <div class="brand">
+          <calcite-button id="connections-menu" appearance="transparent" icon-start="hamburger" scale="l" label="Studio menu" title="Studio menu" aria-haspopup="dialog" aria-controls="studio-connections"></calcite-button>
+          <img class="brand-mark" src="/branding/stac-wordmark-122f086a.png" alt="STAC logo" width="116" height="56"><div><strong>Ingestion Studio</strong></div>
+        </div>
+        <div class="header-actions" id="studio-actions" hidden>
+          <calcite-button id="save-workspace" appearance="transparent" icon-start="save" scale="l" label="Save workspace on this device" title="Save workspace on this device"><span class="save-label">Save</span></calcite-button>
+          <calcite-button id="app-info" class="info-button" appearance="transparent" icon-start="information" scale="l" width="full" label="About this workspace" title="About this workspace"></calcite-button>
+          <calcite-button id="studio-signout" appearance="transparent" icon-start="sign-out" scale="l" label="Sign out of Studio" title="Sign out of Studio" hidden><span class="identity-label">Sign out</span></calcite-button>
+        </div>
+        <calcite-popover reference-element="app-info" label="About this workspace" heading="Your workspace" auto-close closable overlay-positioning="fixed">
+          <div class="help-content"><p>Review imagery metadata and download a complete STAC catalog ZIP. Downloading does not publish or host imagery.</p><p>Save stores metadata in this browser, not imagery, file access or sign-in. Shared-device users can see saved metadata. Reconnect sources after reloading to read new imagery.</p></div>
+          <p>STAC artwork from <calcite-link href="https://stacspec.org/" target="_blank" rel="noopener noreferrer">the STAC project</calcite-link>, under <calcite-link href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</calcite-link>. Only transparent padding was removed from the header logo; the browser icon is unchanged. Studio is an independent application, not an official STAC product.</p>
+        </calcite-popover>
+      </header>
+      <calcite-panel id="studio-gate" aria-label="Sign in to Studio" class="studio-gate">
+        <div class="signin-stage">
+        <section class="signin-card" aria-labelledby="studio-gate-title">
+          <div class="signin-brand">
+            <img src="/branding/stac-wordmark-122f086a.png" alt="STAC logo" width="116" height="56">
+            <p>Ingestion Studio</p>
+          </div>
+          <h1 id="studio-gate-title">Sign in to Studio</h1>
+          <p id="studio-provider">Loading ArcGIS setup...</p>
+          <p id="studio-organization" class="signin-organization" hidden></p>
+          <div id="studio-gate-feedback">
+            <calcite-notice id="studio-identity-status" open hidden width="full"><span id="studio-identity-message" slot="message"></span></calcite-notice>
+          </div>
+          <form id="studio-setup-unlock" hidden>
+            <h2>Administrator setup</h2>
+            <calcite-label>One-time setup code<calcite-input id="studio-setup-code" type="password" autocomplete="off" max-length="128" scale="l" required></calcite-input></calcite-label>
+            <calcite-block id="studio-code-help" heading="Where to find the code" expandable>
+              <p>Use the running installation, not an old installation or backup. Only the deployment administrator can retrieve its code.</p>
+              <p><strong>Local terminal (no Docker):</strong> From the Studio project folder, use the same environment as the running server, including <code>STUDIO_IDENTITY_CONFIG</code> if set:</p>
+              <code class="setup-command">node scripts/studio-identity.mjs setup</code>
+              <p><strong>Docker Desktop:</strong> Open the running Studio container’s <strong>Exec</strong> tab. Run this command inside the container, not in your host terminal:</p>
+              <code class="setup-command">node /app/scripts/studio-identity.mjs setup</code>
+              <p>The command reports the protected file location and expiry, never the code. Open that file privately and paste only its <code>code</code> value here, without quotes.</p>
+              <p>If expired, the administrator can run the same command with <code>rotate-setup-code</code> instead of <code>setup</code>. Do not share the code in chat or logs.</p>
+            </calcite-block>
+            <calcite-button id="studio-setup-continue" type="submit" scale="l">Continue setup</calcite-button>
+          </form>
+          <form id="studio-registration" hidden>
+            <h2>1. ArcGIS organization</h2>
+            <calcite-label>ArcGIS organization or Enterprise Portal URL<calcite-input id="studio-portal" type="url" scale="l" placeholder="https://organization.maps.arcgis.com" required></calcite-input></calcite-label>
+            <h2>2. Studio OAuth app</h2>
+            <p>Create a separate browser OAuth app with PKCE and this redirect.</p>
+            <calcite-link id="studio-register-link" target="_blank" rel="noopener noreferrer" hidden>Register OAuth app</calcite-link>
+            <calcite-label>Studio sign-in redirect URL<calcite-input id="studio-callback" read-only scale="l"></calcite-input></calcite-label>
+            <calcite-label>OAuth client ID<calcite-input id="studio-client" scale="l" max-length="200" required></calcite-input></calcite-label>
+            <h2>3. Verify sign-in</h2>
+            <p>The verified setup account manages shared connections; organization members can use Studio after setup.</p>
+            <calcite-label layout="inline"><calcite-checkbox id="studio-registration-consent" scale="l"></calcite-checkbox>I trust this ArcGIS organization and OAuth app.</calcite-label>
+            <calcite-button id="studio-setup-verify" type="button" scale="l" icon-end="launch" disabled>Verify with ArcGIS</calcite-button>
+            <calcite-notice id="studio-setup-verified" open hidden width="full"><span id="studio-setup-verified-message" slot="message"></span></calcite-notice>
+            <calcite-button id="studio-registration-submit" type="submit" scale="l" disabled>Finish setup</calcite-button>
+          </form>
+          <calcite-button id="studio-lock-setup" appearance="outline" scale="l" hidden>Lock setup</calcite-button>
+          <calcite-button id="studio-signin" scale="l" width="full" icon-end="launch" hidden>Sign in with ArcGIS</calcite-button>
+          <calcite-button id="studio-cancel" appearance="outline" scale="l" width="full" hidden>Cancel sign-in</calcite-button>
+          <p id="studio-signin-note" class="signin-note" hidden>Continue securely in your organization's sign-in tab.</p>
+          <div class="signin-footer">
+            <calcite-button id="studio-check-setup" appearance="transparent" scale="m" icon-start="refresh">Check status</calcite-button>
+          </div>
+        </section>
+        </div>
+      </calcite-panel>
+      <calcite-dialog id="mcp-oauth-dialog" heading="Connect an MCP client" modal escape-disabled>
+        <p slot="header-actions-end">Studio access request</p>
+        <p><strong id="mcp-oauth-client"></strong> is requesting access for the signed-in ArcGIS account.</p>
+        <p id="mcp-oauth-user"></p>
+        <calcite-notice id="mcp-oauth-notice" open hidden width="full"><span slot="message"></span></calcite-notice>
+        <calcite-notice open width="full"><span slot="message" id="mcp-oauth-access"></span></calcite-notice>
+        <calcite-button id="mcp-oauth-deny" slot="footer-start" appearance="outline">Deny</calcite-button>
+        <calcite-button id="mcp-oauth-approve" slot="footer-end">Authorize</calcite-button>
+      </calcite-dialog>
+      <calcite-panel id="private-asset-viewer" aria-label="Private catalog asset" hidden>
+        <main>
+          <h1 id="private-asset-name">Private catalog asset</h1>
+          <p id="private-asset-status" role="status" aria-live="polite"></p>
+          <img id="private-asset-preview" alt="" hidden style="max-width:100%;max-height:60vh;object-fit:contain">
+          <div class="download-actions">
+            <calcite-button id="private-asset-download" scale="l" icon-start="download" hidden>Download original file</calcite-button>
+            <calcite-button href="/" appearance="outline" scale="l">Open Studio</calcite-button>
+          </div>
+          <p class="micro">Studio checks current ArcGIS access before every read. Storage stays private; no imagery service is used. Catalog metadata and published thumbnails may have different visibility.</p>
+        </main>
+      </calcite-panel>
+      <calcite-panel id="studio-workspace" aria-label="Workspace" hidden>
+        <nav class="workspace-nav" aria-label="Workflows" slot="content-top">
+          <calcite-button id="workspace-sources" appearance="transparent" width="full"><span class="workflow-label"><span class="workflow-index" aria-hidden="true">01</span>Sources</span></calcite-button>
+          <calcite-button id="workspace-imagery" appearance="transparent" width="full"><span class="workflow-label"><span class="workflow-index" aria-hidden="true">02</span>Choose imagery</span></calcite-button>
+          <calcite-button id="workspace-stac" appearance="transparent" width="full"><span class="workflow-label"><span class="workflow-index" aria-hidden="true">03</span><span id="review-nav-label">Review &amp; publish</span></span></calcite-button>
+        </nav>
+      <main>
+        <calcite-notice id="workspace-message" hidden open width="full" icon="information" role="status" aria-live="polite"><span slot="message" id="workspace-message-text"></span></calcite-notice>
+        <p id="save-status" class="micro" role="status"></p>
+        <calcite-notice id="publisher-status" hidden open width="full"><span id="publisher-message" slot="message"></span><calcite-button id="publisher-status-action" slot="link" appearance="transparent" hidden></calcite-button></calcite-notice>
+        <div id="publisher-connection-support" hidden>
+        <calcite-button id="publisher-config-retry" appearance="outline" scale="l" hidden>Retry configuration</calcite-button>
+        <calcite-block id="publisher-recovery" heading="Choose publishing destination" expanded hidden>
+          <p id="publisher-recovery-message">This workspace's catalog URL does not match a configured Geoportal. Choose a destination to enable import, or keep exporting offline. No credentials have been sent to this URL.</p>
+          <calcite-combobox id="publisher-recovery-target" label="Publishing destination" label-text="Configured Geoportal" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+          <calcite-button id="publisher-recovery-connections" appearance="outline" scale="l">Manage connections</calcite-button>
+          <p class="micro">Selecting a destination changes catalog links, not imagery storage or source permissions. Sign-in, review and confirmation are still required before publication.</p>
+        </calcite-block>
+        </div>
+        <section id="sources-workspace" aria-labelledby="sources-heading">
+          <calcite-notice id="resume-collection" hidden open width="full" icon="folder-open">
+            <span id="resume-collection-summary" slot="message"></span>
+            <calcite-button id="resume-review" slot="link" appearance="transparent">Resume review</calcite-button>
+          </calcite-notice>
+          <div class="section-header"><div><h1 id="sources-heading" tabindex="-1">Imagery sources</h1><p class="section-summary">Connect storage or read an existing STAC catalog.</p></div><calcite-button id="source-info" class="info-button" appearance="transparent" icon-start="information" scale="l" label="Source help"></calcite-button></div>
+          <calcite-popover id="source-help" reference-element="source-info" label="Source help" heading="Connecting sources" auto-close closable overlay-positioning="fixed">
+            <div class="help-content"><p>Choose a source, then create STAC. Listing checks access, not imagery validity.</p><p id="source-mode-help">Server: mounted folder. Azure or S3: storage path and read access.</p></div>
+          </calcite-popover>
+          <div class="workspace-grid">
+            <calcite-panel heading="Add a source" class="workflow-panel">
+              <div class="panel-body">
+                <calcite-label>Source type
+                  <calcite-combobox id="source-kind" label="Source type" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+                    <calcite-combobox-item value="server" heading="Server folder" description="Folders mounted on the Studio server" selected></calcite-combobox-item>
+                    <calcite-combobox-item value="azure" heading="Azure Blob container" description="Paste a container or folder URL"></calcite-combobox-item>
+                    <calcite-combobox-item value="s3" heading="S3 bucket" description="Paste an s3://bucket/prefix path"></calcite-combobox-item>
+                    <calcite-combobox-item value="stac" heading="Public STAC catalog or API" description="Read catalog links or paged STAC Items"></calcite-combobox-item>
+                  </calcite-combobox>
+                </calcite-label>
+                <p id="source-type-guidance" class="micro"></p>
+                <div id="remote-source-controls">
+                  <div id="source-access-step" class="access-step" hidden>
+                    <p id="source-access-message" role="status"></p>
+                    <calcite-button id="source-next-step" appearance="outline" scale="l">Sign in to Geoportal</calcite-button>
+                  </div>
+                  <div id="approved-source-roots" hidden>
+                    <calcite-combobox id="source-root" label="Approved source locations" label-text="Available locations" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+                    <p id="source-root-status" class="micro"></p>
+                  </div>
+                  <calcite-block id="source-location-settings" heading="Folder path (advanced)" expandable expanded>
+                  <calcite-label>Location<calcite-input-text id="source-location" scale="l" aria-describedby="remote-source-warning"></calcite-input-text></calcite-label>
+                  <p id="remote-source-warning" class="micro">No keys, passwords or signed URLs.</p>
+                  <calcite-button id="source-key-toggle" appearance="transparent" icon-start="key" scale="l" hidden>Add access key</calcite-button>
+                  <div id="source-key-fields" class="source-key-fields" autocapitalize="off" autocorrect="off" spellcheck="false" hidden>
+                    <calcite-label id="source-azure-key-label">SAS token or account key<calcite-input id="source-azure-key" type="password" scale="l" autocomplete="off"></calcite-input></calcite-label>
+                    <calcite-label id="source-s3-key-id-label">Access key ID<calcite-input-text id="source-s3-key-id" scale="l" autocomplete="off" autocapitalize="off" spellcheck="false"></calcite-input-text></calcite-label>
+                    <calcite-label id="source-s3-secret-label">Secret access key<calcite-input id="source-s3-secret" type="password" scale="l" autocomplete="off" autocapitalize="off" spellcheck="false"></calcite-input></calcite-label>
+                    <p class="micro">Read and list access. Encrypted on the server; never added to STAC.</p>
+                  </div>
+                  </calcite-block>
+                </div>
+                <calcite-label id="source-name-field"><span id="source-name-label">Source name</span><calcite-input-text id="source-name" scale="l" max-length="100" placeholder="Coastal imagery"></calcite-input-text></calcite-label>
+                <calcite-block id="source-asset-settings" heading="Asset hosting (optional)" expandable>
+                <div class="field-heading"><span id="asset-base-heading">Asset base URL (optional)</span><calcite-button id="asset-base-info" class="info-button" appearance="transparent" icon-start="information" scale="l" label="Asset base URL help"></calcite-button></div>
+                <calcite-input-text id="source-asset-base" aria-labelledby="asset-base-heading" scale="l" placeholder="https://imagery.example.org/coastal/"></calcite-input-text>
+                <calcite-popover reference-element="asset-base-info" label="Asset base URL help" heading="Asset base URL" auto-close closable overlay-positioning="fixed"><div class="help-content"><p>Optional: map relative file paths to stable HTTPS URLs in the exported STAC. Leave blank to enter URLs during review. This address is not contacted.</p><p>No credentials or signed links. Private Blob URLs still require authorization in the consuming application.</p></div></calcite-popover>
+                </calcite-block>
+                <calcite-button id="create-source" width="full" icon-end="arrow-right">Connect and load imagery</calcite-button>
+                <calcite-block id="source-extraction" heading="Extraction settings" expandable hidden>
+                  <p id="source-extraction-status" role="status"></p>
+                  <p class="micro">The worker never receives sign-in credentials. Remote reads require separately approved runtime access.</p>
+                </calcite-block>
+                <calcite-button id="source-setup-open" appearance="transparent" scale="l" hidden>Manage folder access</calcite-button>
+                <div id="stac-catalog-panel" hidden>
+                  <calcite-label>STAC source URL<calcite-input-text id="stac-source-url" scale="l" placeholder="https://example.org/stac/collections/survey/items" aria-describedby="stac-source-warning"></calcite-input-text></calcite-label>
+                  <p id="stac-source-warning" class="micro">Public HTTPS catalog, collection or items URL, no credentials. This is a one-time read; nothing is published or scheduled.</p>
+                  <calcite-label><span id="stac-source-name-label">Source name</span><calcite-input-text id="stac-source-name" scale="l" max-length="100" placeholder="Public imagery catalog"></calcite-input-text></calcite-label>
+                  <calcite-button id="stac-source-discover" width="full" icon-end="arrow-right">Read catalog for review</calcite-button>
+                  <p id="stac-source-status" role="status" class="micro"></p>
+                </div>
+                <p id="source-api-links" class="micro">For scripts, MCP, or AWS SDMA: <a href="./docs/automation-api.md" target="_blank" rel="noopener noreferrer">API guide</a> · <a href="./api-explorer.html" target="_blank" rel="noopener noreferrer">API explorer</a></p>
+              </div>
+            </calcite-panel>
+            <calcite-panel heading="Your sources" class="workflow-panel">
+              <div class="panel-body">
+                <p id="source-registry-status" class="micro" role="status"></p>
+                <calcite-button id="source-registry-refresh" appearance="transparent" icon-start="refresh">Refresh registered sources</calcite-button>
+                <p id="sources-empty" class="empty-state">No sources connected yet.</p>
+                <div id="source-library"></div>
+                <calcite-block id="account-draft" heading="Account workspace backup" expandable>
+                  <p class="micro">Save a copy of this tab's metadata to your Studio account (requires H2). Saving replaces your account copy; it does not publish or save storage credentials. The header Save button still saves only on this device.</p>
+                  <calcite-button id="account-draft-save" appearance="outline" icon-start="save">Save to my account</calcite-button>
+                  <calcite-label layout="inline"><calcite-checkbox id="account-draft-consent"></calcite-checkbox>Replace this tab's sources and drafts with my account copy. Keep the saved device copy unchanged.</calcite-label>
+                  <calcite-button id="account-draft-load" appearance="outline" disabled>Load from my account</calcite-button>
+                  <p id="account-draft-status" class="micro" role="status"></p>
+                </calcite-block>
+                <calcite-block id="automatic-sources" heading="Automatic updates" expandable>
+                  <p class="micro">These sources run on Studio's server. Deleting a browser source does not pause them; use Pause below.</p>
+                  <p id="automatic-source-status" role="status">Sign in to view your automatic sources.</p>
+                  <calcite-button id="automatic-refresh" appearance="transparent" icon-start="refresh" disabled>Refresh activity</calcite-button>
+                  <div id="automatic-source-list"></div>
+                </calcite-block>
+              </div>
+            </calcite-panel>
+          </div>
+        </section>
+        <calcite-dialog id="automatic-confirmation" heading="Enable automatic updates?" modal width-scale="s">
+          <p id="automatic-policy"></p>
+          <p>Studio will publish new valid records and previews using the configured runtime account, including while your browser is closed. Existing records are not overwritten or deleted. Missing metadata and changed products require review.</p>
+          <calcite-label layout="inline"><calcite-checkbox id="automatic-consent" scale="l"></calcite-checkbox>I authorize recurring publication from this approved source, including public metadata, asset links and generated previews.</calcite-label>
+          <p id="automatic-error" role="alert"></p>
+          <calcite-button id="automatic-cancel" slot="footer-start" appearance="outline">Cancel</calcite-button>
+          <calcite-button id="automatic-enable" slot="footer-end" disabled>Enable automatic updates</calcite-button>
+        </calcite-dialog>
+        <calcite-dialog id="automatic-create" heading="Keep a collection updated" modal width-scale="m">
+          <p id="automatic-create-source"></p>
+          <calcite-label>Name<calcite-input-text id="automatic-label" max-length="100"></calcite-input-text></calcite-label>
+          <calcite-label>New collection ID<calcite-input-text id="automatic-collection-id" max-length="25" placeholder="letters, numbers, - or _"></calcite-input-text></calcite-label>
+          <calcite-label>Collection title<calcite-input-text id="automatic-collection-title"></calcite-input-text></calcite-label>
+          <calcite-label>Description<calcite-text-area id="automatic-collection-description"></calcite-text-area></calcite-label>
+          <calcite-label>License<calcite-input-text id="automatic-collection-license" value="proprietary"></calcite-input-text></calcite-label>
+          <calcite-label>Check for new files<calcite-select id="automatic-interval">
+            <calcite-option value="60">Every hour</calcite-option><calcite-option value="360">Every 6 hours</calcite-option>
+            <calcite-option value="1440" selected>Daily</calcite-option><calcite-option value="10080">Weekly</calcite-option>
+          </calcite-select></calcite-label>
+          <div id="automatic-publisher-basic" hidden>
+            <p class="micro">Use a dedicated Geoportal publisher account. Its password is stored encrypted on Studio's server and is never shown again.</p>
+            <calcite-label>Publisher username<calcite-input-text id="automatic-publisher-username" autocomplete="off"></calcite-input-text></calcite-label>
+            <calcite-label>Publisher password<calcite-input id="automatic-publisher-password" type="password" autocomplete="new-password"></calcite-input></calcite-label>
+          </div>
+          <p id="automatic-publisher-arcgis" class="micro" hidden></p>
+          <p class="micro">New files are published after they stop changing. Files without an acquisition date or location wait for your review. Existing records are never overwritten or deleted.</p>
+          <calcite-label layout="inline"><calcite-checkbox id="automatic-create-consent" scale="l"></calcite-checkbox>I authorize recurring publication from this source, including public metadata, file links and generated previews.</calcite-label>
+          <p id="automatic-create-error" role="alert"></p>
+          <calcite-button id="automatic-create-cancel" slot="footer-start" appearance="outline">Cancel</calcite-button>
+          <calcite-button id="automatic-create-save" slot="footer-end" disabled>Start automatic updates</calcite-button>
+        </calcite-dialog>
+        <calcite-dialog id="delete-source-dialog" heading="Delete source and drafts?" modal kind="danger" width-scale="s" aria-describedby="delete-source-summary">
+          <p id="delete-source-summary"></p>
+          <p>Original imagery files, approved server locations and records already published in Geoportal will not be deleted. Other sources and drafts stay unchanged.</p>
+          <p>Save the workspace afterward to keep this deletion after reload.</p>
+          <calcite-button id="delete-source-cancel" slot="footer-start" appearance="outline">Cancel</calcite-button>
+          <calcite-button id="delete-source-confirm" slot="footer-end" kind="danger" icon-start="trash">Delete source and drafts</calcite-button>
+        </calcite-dialog>
+        <section id="imagery-workspace" aria-labelledby="imagery-heading" hidden>
+          <div class="section-header"><div><h1 id="imagery-heading" tabindex="-1">Choose imagery</h1><p class="section-summary">Select files or datasets to extract their metadata.</p></div></div>
+          <calcite-panel class="workflow-panel">
+            <div class="panel-body">
+              <calcite-combobox id="imagery-source" label="Imagery source" label-text="Source" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+              <p id="imagery-source-status" class="micro"></p>
+              <calcite-button id="refresh-blob" appearance="outline" icon-start="refresh" hidden>Refresh Blob source</calcite-button>
+              <div id="imagery-stac" class="imagery-stac" hidden>
+                <p id="imagery-stac-location" class="micro"></p>
+                <div class="selection-actions">
+                  <calcite-button id="stac-read-again" appearance="outline" icon-start="refresh">Read catalog again</calcite-button>
+                  <calcite-button id="stac-open-review" icon-end="arrow-right">Open review</calcite-button>
+                </div>
+                <p class="micro">Read a fresh batch, or add only missing items to your current review. Nothing is published.</p>
+              </div>
+              <calcite-notice id="imagery-empty-state" hidden open width="full" icon="folder-open">
+                <span id="imagery-empty-message" slot="message">Choose an imagery source to browse its folders and files.</span>
+                <calcite-button id="imagery-connect-sources" slot="link" appearance="transparent">Go to Sources</calcite-button>
+              </calcite-notice>
+              <div id="imagery-files" class="imagery-files">
+                <div class="selection-actions inventory-toolbar">
+                  <calcite-label id="extraction-mode-control">Extract
+                    <calcite-combobox id="extraction-mode" label="Extraction mode" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+                      <calcite-combobox-item value="files" heading="Files" selected></calcite-combobox-item>
+                      <calcite-combobox-item value="products" heading="Datasets and layers"></calcite-combobox-item>
+                    </calcite-combobox>
+                  </calcite-label>
+                  <calcite-button id="select-all-imagery" appearance="outline">Select all</calcite-button>
+                  <calcite-button id="clear-imagery" appearance="outline">Unselect all</calcite-button>
+                  <calcite-button id="cancel-folder-selection" appearance="outline" hidden>Cancel folder selection</calcite-button>
+                </div>
+                <calcite-label id="repeat-imagery-option" layout="inline" hidden><calcite-checkbox id="repeat-imagery"></calcite-checkbox>Include previously reviewed imagery for a separate review</calcite-label>
+                <calcite-tree id="inventory-list" class="inventory-list" selection-mode="ancestors" scale="l" aria-label="Imagery folders and files"></calcite-tree>
+                <calcite-block id="product-scan-notes" heading="Scan notes" expandable hidden></calcite-block>
+                <div id="filename-timezone-option" hidden>
+                  <calcite-label layout="inline"><calcite-checkbox id="filename-utc" scale="l"></calcite-checkbox>Filename timestamps use UTC</calcite-label>
+                  <p class="micro">Use only when embedded time is missing and filename times are UTC.</p>
+                </div>
+                <div class="inventory-next">
+                  <p id="imagery-selection-status" role="status"></p>
+                  <calcite-button id="inventory-to-stac" scale="l" icon-end="arrow-right">Extract metadata</calcite-button>
+                  <calcite-button id="keep-updated" appearance="outline" icon-start="refresh" hidden>Keep collection updated</calcite-button>
+                </div>
+              </div>
+              <section id="extraction-progress" aria-labelledby="extraction-progress-heading" hidden>
+                <h2 id="extraction-progress-heading">Metadata extraction</h2>
+                <progress id="extraction-meter" aria-label="Processed selection" value="0" max="1"></progress>
+                <p id="extraction-progress-text" role="status"></p>
+                <div class="selection-actions">
+                  <calcite-button id="cancel-extraction" appearance="outline">Cancel extraction</calcite-button>
+                  <calcite-button id="extraction-log-toggle" appearance="outline" aria-expanded="false" aria-controls="extraction-log">Show extraction log</calcite-button>
+                  <calcite-button id="extraction-log-download" appearance="outline" icon-start="download" hidden>Download log</calcite-button>
+                </div>
+                <ol id="extraction-log" aria-label="Extraction log for the latest run" hidden></ol>
+              </section>
+            </div>
+          </calcite-panel>
+        </section>
+        <calcite-dialog id="review-run-choice" heading="Where should this batch go?" modal scale="s">
+          <div class="dialog-body">
+            <p id="review-run-summary"></p>
+            <p>A new review replaces this tab’s items and resets its collection ID and access settings. Unsaved edits will be lost. Previously saved drafts stay unchanged.</p>
+            <p>Add to keep the current items and settings, or keep the current review without adding this batch.</p>
+            <p id="review-run-add-note" hidden></p>
+            <calcite-button id="review-run-new" width="full">Start new review</calcite-button>
+            <calcite-button id="review-run-add" appearance="outline" width="full">Add to current review</calcite-button>
+          </div>
+          <calcite-button id="review-run-cancel" slot="footer-end" appearance="outline">Keep current review</calcite-button>
+        </calcite-dialog>
+        <section id="stac-workspace" hidden aria-labelledby="stac-heading">
+          <div class="section-header"><div><h1 id="stac-heading" tabindex="-1">Review &amp; publish</h1><p class="section-summary">Check item metadata, then download a catalog or publish to Geoportal.</p></div></div>
+        <div id="message" role="status" aria-live="polite"></div>
+        <calcite-button id="batch-undo-remove" appearance="transparent" icon-start="undo" hidden>Undo last removal</calcite-button>
+        <div id="stac-empty-state">
+          <div id="stac-from-source" hidden><calcite-button id="stac-open-imagery" appearance="outline" icon-start="image">Choose imagery</calcite-button></div>
+          <calcite-notice id="stac-empty" open width="full" icon="information">
+            <span slot="message">Connect a source to extract imagery metadata, or use the options below to import existing metadata or try a sample.</span>
+            <calcite-button id="stac-connect-sources" slot="link" appearance="transparent">Go to Sources</calcite-button>
+          </calcite-notice>
+        </div>
+        <calcite-block id="source-panel" heading="Other ways to add items" expandable>
+          <div class="secondary-inputs">
+            <p class="micro">Import metadata from STAC JSON or read a GeoTIFF locally. This does not upload or host imagery.</p>
+            <calcite-label>Import GeoTIFF or STAC JSON<calcite-input id="files" type="file" multiple accept=".tif,.tiff,.json" scale="l"></calcite-input></calcite-label>
+            <div class="selection-actions"><calcite-button id="manual" appearance="outline">Add one item manually</calcite-button><calcite-button id="load-sample" appearance="transparent">Load sample batch</calcite-button></div>
+          </div>
+        </calcite-block>
+        <section id="review-panel" aria-labelledby="review-heading" hidden>
+          <calcite-notice id="extraction-result" hidden open width="full" icon="information"><span slot="message" id="extraction-result-text"></span></calcite-notice>
+          <div class="section-header"><h2 id="review-heading" tabindex="-1">Review metadata</h2><span id="metadata-publisher" class="micro" role="status" hidden></span></div>
+          <details id="asset-access">
+            <summary id="asset-access-change">
+              <span><strong>Asset access &amp; viewer groups</strong><span id="asset-access-summary"></span></span>
+              <span class="access-disclosure"><span class="when-closed">Show settings</span><span class="when-open">Hide settings</span><calcite-icon icon="chevron-down" scale="s" aria-hidden="true"></calcite-icon></span>
+            </summary>
+            <div class="access-fields">
+              <calcite-label layout="inline"><calcite-checkbox id="browser-assets" scale="l"></calcite-checkbox>Enable private Geoportal viewing and downloads through Studio</calcite-label>
+              <p>For private Blob or S3 imagery only. Enable private viewing to choose additional ArcGIS viewer groups. For public or independently hosted assets, keep original links.</p>
+              <div id="private-asset-options" hidden>
+                <h3>Who can view private assets?</h3>
+                <p id="asset-groups-status" role="status">No groups selected: only the Studio publisher can access private assets.</p>
+                <calcite-button id="asset-groups-load" appearance="outline" scale="l">Load my ArcGIS groups</calcite-button>
+                <calcite-label>Additional viewer groups<calcite-combobox id="asset-groups" label="Additional viewer groups" placeholder="Choose viewer groups" selection-mode="multiple" selection-display="single" scale="l" overlay-positioning="fixed"></calcite-combobox></calcite-label>
+                <p>Members can open protected thumbnails and originals. This does not change catalog visibility or grant storage access.</p>
+              </div>
+              <calcite-block id="pro-asset-options" heading="ArcGIS Pro access (optional)" expandable>
+                <calcite-label layout="inline"><calcite-checkbox id="canonical-assets" scale="l"></calcite-checkbox>Keep canonical storage URLs when importing for ArcGIS Pro</calcite-label>
+                <p class="micro">Pro users need their own storage access. Catalog ZIPs always keep canonical URLs and include non-secret access instructions; no .acs file or credential is exported.</p>
+              </calcite-block>
+            </div>
+          </details>
+          <div class="collection-bar">
+            <calcite-label>Collection ID<calcite-input-text id="collection" value="satellite-poc" scale="l" placeholder="Enter a collection ID"></calcite-input-text></calcite-label>
+          </div>
+          <div class="review-grid">
+            <aside class="batch-panel">
+              <div class="batch-header">
+                <h3>Collection items</h3><span id="batch-count" class="count-pill"></span>
+                <calcite-button id="batch-clear" appearance="transparent" kind="danger" scale="s">Clear drafts</calcite-button>
+              </div>
+              <div class="review-search-row">
+                <calcite-input-text id="review-search" placeholder="Search title, ID or filename" label="Search collection items" clearable scale="l"></calcite-input-text>
+                <calcite-combobox id="review-filter" label="Filter collection items" label-text="Show" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+                  <calcite-combobox-item value="all" heading="All items" selected></calcite-combobox-item>
+                  <calcite-combobox-item value="attention" heading="Needs attention"></calcite-combobox-item>
+                  <calcite-combobox-item value="ready" heading="Ready"></calcite-combobox-item>
+                </calcite-combobox>
+              </div>
+              <p id="review-filter-status" class="micro" role="status"></p>
+              <div class="batch-toolbar">
+                <calcite-button id="batch-select-mode" appearance="outline" scale="s" icon-start="check-square">Select items</calcite-button>
+                <calcite-button id="review-map-toggle" appearance="outline" scale="s" icon-start="map" aria-controls="review-map-panel" aria-expanded="false">Show review map</calcite-button>
+              </div>
+              <div id="batch-selection-tools" class="selection-tools" hidden>
+                <div class="selection-tools-row">
+                  <calcite-label layout="inline"><calcite-checkbox id="batch-select-all" scale="l"></calcite-checkbox>Select shown items</calcite-label>
+                  <calcite-button id="batch-remove-selected" appearance="outline" kind="danger" scale="s" icon-start="trash" disabled>Remove selected</calcite-button>
+                </div>
+                <p id="batch-selection-summary" class="micro" role="status"></p>
+                <calcite-block id="batch-edit" heading="Edit selected items" expandable>
+                  <p id="batch-edit-summary" class="micro">Select items to apply shared metadata.</p>
+                  <calcite-label>Shared acquisition time (UTC)<calcite-input-text id="batch-datetime" scale="l" placeholder="2024-06-08T10:46:31.123Z"></calcite-input-text></calcite-label>
+                  <p class="micro">Use only when the selected images share this exact acquisition time. Existing times are replaced.</p>
+                  <calcite-button id="batch-apply" appearance="outline" width="full" disabled>Apply to selected</calcite-button>
+                  <p id="batch-edit-status" role="status"></p>
+                </calcite-block>
+              </div>
+              <div id="item-list"></div>
+              <p id="review-no-results" class="empty-state" hidden>No items match this filter.</p>
+            </aside>
+            <article class="editor">
+              <section id="review-map-panel" aria-label="Spatial review" hidden>
+                <p id="review-map-status" role="status"></p>
+                <div id="review-map" class="review-map"></div>
+                <p class="micro">Locations and coverage only; this does not display imagery pixels or publish a service.</p>
+              </section>
+              <div class="editor-heading"><div><span id="source-badge" class="source-badge"></span><h3 id="editor-title">Item details</h3></div><calcite-button id="metadata-info" class="info-button" appearance="transparent" icon-start="information" scale="l" label="Metadata provenance and limitations"></calcite-button><calcite-button id="remove" appearance="transparent" kind="danger" icon-start="trash">Remove</calcite-button></div>
+              <p id="spatial-summary" class="micro" role="status"></p>
+              <img id="image-preview" class="image-preview" alt="" hidden>
+              <calcite-popover id="metadata-help" reference-element="metadata-info" label="Metadata provenance and limitations" heading="Metadata details" auto-close closable overlay-positioning="fixed"><div class="help-content"><div id="facts" class="fact-row"></div><p id="coverage-note"></p><p>Use acquisition time, not file modification time. Download does not contact the catalog or assets. Asset URLs must use HTTPS without credentials or signed links.</p><p>Source notes describe the metadata before review. Current issues appear in the editor.</p><ul id="warnings"></ul></div></calcite-popover>
+              <div class="field-grid">
+                <calcite-label>Item ID<calcite-input-text id="item-id" scale="l"></calcite-input-text></calcite-label>
+                <calcite-label>Title<calcite-input-text id="item-title" scale="l"></calcite-input-text></calcite-label>
+                <calcite-label class="span-two">Acquisition time (UTC)<calcite-input-text id="datetime" scale="l" placeholder="2024-06-08T10:46:31.123Z" aria-describedby="filename-time-hint"></calcite-input-text></calcite-label>
+                <p id="filename-time-hint" class="micro span-two" hidden></p>
+              </div>
+              <calcite-block id="descriptive-details" heading="Description, rights and discovery" expandable>
+                <p id="metadata-gaps" class="micro" role="status"></p>
+                <calcite-label>Description<calcite-input-text id="item-description" scale="l" max-length="8000"></calcite-input-text></calcite-label>
+                <div class="field-grid">
+                  <calcite-label>License (SPDX identifier or other)<calcite-input-text id="item-license" scale="l" placeholder="Unknown until supplied"></calcite-input-text></calcite-label>
+                  <calcite-label>Keywords (comma-separated)<calcite-input-text id="item-keywords" scale="l"></calcite-input-text></calcite-label>
+                  <calcite-label>Platform<calcite-input-text id="item-platform" scale="l"></calcite-input-text></calcite-label>
+                  <calcite-label>Instruments (comma-separated)<calcite-input-text id="item-instruments" scale="l"></calcite-input-text></calcite-label>
+                  <calcite-label class="span-two">Producer organizations (comma-separated)<calcite-input-text id="item-providers" scale="l"></calcite-input-text></calcite-label>
+                </div>
+                <p class="micro">Only supply known values. Editing producer organizations replaces the item's providers with the named producers. Imported provider roles are otherwise preserved. These optional gaps do not block core STAC export.</p>
+              </calcite-block>
+              <calcite-block id="asset-details" heading="Data link" expandable>
+                <calcite-label id="asset-field"><span id="asset-label">Data asset URL</span><calcite-input-text id="href" scale="l" placeholder="https://your-imagery-server/scene.tif"></calcite-input-text></calcite-label>
+                <div class="resource-actions">
+                  <calcite-link id="asset-open" target="_blank" rel="noopener noreferrer" hidden>Open data</calcite-link>
+                  <calcite-button id="asset-copy" appearance="transparent" icon-start="copy" disabled>Copy data URL</calcite-button>
+                </div>
+                <p id="asset-link-status" class="micro" role="status"></p>
+                <div id="asset-source-guidance" hidden>
+                  <p class="micro">Source assets need a hosted HTTPS URL; importing metadata does not host files.</p>
+                  <calcite-button id="asset-choose-source" appearance="outline" icon-start="folder-open">Choose a server source</calcite-button>
+                </div>
+              </calcite-block>
+              <calcite-block id="technical-details" heading="Geographic coverage" expandable>
+              <p class="micro">Enter verified WGS84 bounds in west, south, east, north order, in decimal degrees. Use a minus sign for locations west of Greenwich or south of the equator. Zero is valid.</p>
+              <div class="bounds-grid">
+                <calcite-label>West longitude (−180 to 180°)<calcite-input-text id="west" scale="l" max-length="100"></calcite-input-text></calcite-label>
+                <calcite-label>South latitude (−90 to 90°)<calcite-input-text id="south" scale="l" max-length="100"></calcite-input-text></calcite-label>
+                <calcite-label>East longitude (−180 to 180°)<calcite-input-text id="east" scale="l" max-length="100"></calcite-input-text></calcite-label>
+                <calcite-label>North latitude (−90 to 90°)<calcite-input-text id="north" scale="l" max-length="100"></calcite-input-text></calcite-label>
+              </div>
+              </calcite-block>
+              <div id="item-errors" class="validation-box" role="status" aria-live="polite"></div>
+            </article>
+          </div>
+          <section class="download-area" aria-labelledby="delivery-heading">
+            <h2 id="delivery-heading">Publish or download</h2>
+            <strong id="readiness" role="status"></strong>
+            <p id="delivery-review-help" hidden>Choose Needs attention in the item filter to find incomplete records. Select an item and resolve its listed issues.</p>
+            <div id="sample-warning" class="sample-warning" hidden>Sample data with example URLs. Not for production.</div>
+            <p id="asset-access-confirmation" class="micro"></p>
+            <div class="download-actions">
+              <calcite-button id="publish-open" scale="l" icon-start="upload" aria-haspopup="dialog" aria-controls="publisher-approval" disabled>Publish to STAC</calcite-button>
+              <span id="publisher-selected-destination"></span>
+            </div>
+            <calcite-block id="publisher-details" heading="Import details" expandable>
+              <calcite-label class="catalog-field">Geoportal STAC API URL (import only)<calcite-input-text id="catalog" scale="l" placeholder="https://your-geoportal.example/stac"></calcite-input-text></calcite-label>
+              <p class="micro">Change destination in Connections. Downloads remain independent.</p>
+            </calcite-block>
+            <div class="catalog-download">
+              <calcite-label layout="inline" class="acknowledgment"><calcite-checkbox id="ack" scale="l" disabled></calcite-checkbox>I have reviewed the metadata and links for the catalog download.</calcite-label>
+              <calcite-button id="download-catalog" appearance="outline" scale="l" icon-start="download" disabled>Download catalog ZIP</calcite-button>
+            </div>
+          </section>
+          <calcite-dialog id="draft-removal" heading="Remove browser drafts?" modal scale="s">
+            <div class="dialog-body">
+              <p id="draft-removal-summary"></p>
+              <p>Source images, published records and import receipts are unchanged. You can undo the last removal until this page is reloaded.</p>
+            </div>
+            <calcite-button id="draft-removal-cancel" slot="footer-start" appearance="outline">Keep drafts</calcite-button>
+            <calcite-button id="draft-removal-confirm" slot="footer-end" kind="danger" icon-start="trash">Remove drafts</calcite-button>
+          </calcite-dialog>
+          <calcite-dialog id="publisher-approval" heading="Confirm publication" modal width-scale="s" outside-close-disabled>
+              <div id="publisher-confirmation" class="publisher-body">
+                <p id="publisher-plan" tabindex="-1"></p>
+                <calcite-notice id="publisher-metadata-warning" hidden open kind="warning" width="full"><span id="publisher-metadata-message" slot="message"></span></calcite-notice>
+                <calcite-notice open kind="warning" width="full"><span id="publisher-access-warning" slot="message">Metadata, links and previews may be public. Assets keep their original links, and private storage may not open for Geoportal viewers.</span></calcite-notice>
+                <calcite-block heading="Publication details" expandable><p id="publisher-plan-details"></p></calcite-block>
+                <div id="publisher-exceptions" hidden><h4>Items that need attention</h4><ul id="publisher-exception-list"></ul></div>
+                <p>New items will belong to the verified publisher. Existing items are skipped unless you select them for overwrite.</p>
+                <div id="publisher-source-thumbnail-confirmation" hidden>
+                  <calcite-label layout="inline"><calcite-checkbox id="publisher-source-thumbnail-consent" scale="l"></calcite-checkbox><span id="publisher-write-consent-summary"></span></calcite-label>
+                </div>
+              </div>
+              <calcite-button id="publisher-cancel" slot="footer-start" appearance="outline" scale="l">Cancel</calcite-button>
+              <calcite-button id="publisher-publish" slot="footer-end" scale="l" disabled>Confirm publication</calcite-button>
+          </calcite-dialog>
+          <calcite-block id="preview-block" heading="JSON preview" expandable disabled>
+            <h3>Collection JSON</h3>
+            <div class="json-card"><pre id="collection-preview" tabindex="0" aria-label="Generated STAC Collection JSON"></pre></div>
+            <h3>Items JSON</h3>
+            <div class="json-card"><pre id="json-preview" tabindex="0" aria-label="Generated STAC Items JSON"></pre></div>
+          </calcite-block>
+        </section>
+        <div id="publisher-history-support" hidden>
+        <calcite-block id="publisher-history" heading="Import history" expandable hidden>
+          <div class="publisher-body">
+            <p>Saved receipts for your Geoportal account at the selected destination, newest first. Browsing and checking results never resubmit imports.</p>
+            <calcite-button id="publisher-history-refresh" appearance="outline" scale="l">Load saved imports</calcite-button>
+            <p id="publisher-history-message" role="status"></p>
+            <div id="publisher-history-list"></div>
+            <calcite-button id="publisher-history-more" appearance="transparent" scale="l" hidden>More saved imports</calcite-button>
+          </div>
+        </calcite-block>
+        <calcite-button id="publisher-check" hidden appearance="outline">Check result (no writes)</calcite-button>
+        <div id="publisher-result" class="publisher-body" hidden>
+          <calcite-notice id="publisher-outcome" open width="full" role="status" aria-live="polite">
+            <span id="publisher-outcome-title" slot="title"></span>
+            <span id="publisher-outcome-message" slot="message"></span>
+          </calcite-notice>
+          <calcite-link id="publisher-open-catalog" hidden target="_blank" rel="noopener noreferrer">Open Geoportal</calcite-link>
+          <calcite-block id="publisher-item-results" heading="Import receipt and item results" expandable>
+            <p id="publisher-receipt-id" class="micro"></p>
+            <p id="publisher-receipt-error" class="micro" hidden></p>
+            <ul id="publisher-results"></ul>
+            <calcite-button id="publisher-receipt" appearance="outline" icon-start="download">Download receipt</calcite-button>
+          </calcite-block>
+        </div>
+        </div>
+        </section>
+      </main>
+      </calcite-panel>
+    </calcite-shell>
+    <calcite-dialog id="geoportal-connection" heading="Geoportal sign in" modal width-scale="s">
+      <div class="publisher-body">
+        <calcite-combobox id="publisher-target" label="Geoportal destination" label-text="Destination" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed" hidden></calcite-combobox>
+        <p id="publisher-destination" class="micro"></p>
+        <div class="resource-actions">
+          <calcite-link id="connection-open-geoportal" target="_blank" rel="noopener noreferrer" hidden>Open Geoportal</calcite-link>
+          <calcite-button id="connection-copy-geoportal" appearance="transparent" icon-start="copy" disabled>Copy Geoportal URL</calcite-button>
+        </div>
+        <calcite-notice id="connection-status" hidden open width="full"><span id="connection-message" slot="message"></span></calcite-notice>
+        <p id="connection-session-status" class="micro" role="status"></p>
+        <calcite-button id="connection-session-retry" appearance="outline" hidden>Check sign-in again</calcite-button>
+        <form id="publisher-login" autocomplete="on" hidden>
+          <calcite-label>Username<calcite-input id="publisher-username" name="username" autocomplete="username" scale="l" required></calcite-input></calcite-label>
+          <calcite-label>Password<calcite-input id="publisher-password" name="password" type="password" autocomplete="current-password" scale="l" required></calcite-input></calcite-label>
+          <calcite-label layout="inline"><calcite-checkbox id="publisher-remember-username" scale="l"></calcite-checkbox>Remember username on this device</calcite-label>
+          <p class="micro">Use your browser's password manager to save passwords.</p>
+          <calcite-block heading="Where do I get a Geoportal account?" expandable>
+            <p>Use an account issued by this Geoportal's administrator. Your Studio setup code is not a password.</p>
+            <p>There is no universal default password. For a local Docker deployment, its installer must retrieve the administrator password from that deployment's private secrets and share it securely.</p>
+          </calcite-block>
+          <calcite-button id="publisher-signin" type="submit" scale="l">Sign in to Geoportal</calcite-button>
+        </form>
+        <div id="publisher-browser-login" hidden>
+          <p id="publisher-auth-help" class="micro"></p>
+          <calcite-button id="publisher-browser-signin" scale="l" icon-end="launch">Continue to sign in</calcite-button>
+          <calcite-button id="publisher-browser-cancel" scale="l" appearance="outline" hidden>Cancel sign-in</calcite-button>
+        </div>
+        <calcite-button id="publisher-setup" appearance="outline" scale="l" hidden>Set up this connection</calcite-button>
+        <p id="publisher-account" role="status"></p>
+        <calcite-button id="publisher-signout" hidden appearance="outline">Sign out</calcite-button>
+        <calcite-block heading="About this connection" expandable><p class="micro">Geoportal checks publishing permissions separately from Studio sign-in.</p><p id="publisher-callback" class="micro"></p></calcite-block>
+      </div>
+    </calcite-dialog>
+    <calcite-dialog id="studio-connections" heading="Studio menu" modal width-scale="s" placement="top-start" class="studio-sidebar">
+      <nav id="sidebar-menu" class="sidebar-menu" aria-label="Studio tools">
+        <button id="sidebar-tab-connections" type="button" aria-controls="sidebar-connections"><calcite-icon icon="link" aria-hidden="true"></calcite-icon>Connections</button>
+        <button id="sidebar-tab-settings" type="button" aria-controls="sidebar-settings"><calcite-icon icon="gear" aria-hidden="true"></calcite-icon>Settings</button>
+        <button id="activity-log-open" type="button" aria-controls="activity-log-dialog"><calcite-icon icon="list-check" aria-hidden="true"></calcite-icon>Log<span id="activity-log-count" class="activity-count" aria-hidden="true" hidden></span></button>
+        <a id="api-panel-open" target="_blank" rel="noopener noreferrer" aria-label="API explorer (opens in a new tab)" hidden><calcite-icon icon="code" aria-hidden="true"></calcite-icon>API<calcite-icon icon="launch" scale="s" aria-hidden="true"></calcite-icon></a>
+      </nav>
+      <button id="sidebar-back" class="sidebar-back" type="button" hidden><calcite-icon icon="chevron-left" scale="s" aria-hidden="true"></calcite-icon>Studio menu</button>
+      <section id="sidebar-connections" aria-label="Connections" hidden>
+      <div class="publisher-body">
+          <h3 id="connections-heading" tabindex="-1">Active Geoportal</h3>
+          <calcite-combobox id="connection-active" label="Active Geoportal" label-text="Use this Geoportal" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+          <p id="connections-empty" class="micro" hidden>No Geoportal connections yet. Add one to get started.</p>
+          <div id="connection-account" hidden>
+            <p id="connection-account-destination" class="micro"></p>
+            <p id="connection-account-status" role="status"></p>
+            <calcite-link id="resources-open-geoportal" target="_blank" rel="noopener noreferrer" hidden>Open Geoportal</calcite-link>
+            <calcite-button id="account-menu" appearance="outline" icon-start="user" scale="l" width="full" label="Sign in to Geoportal"><span id="account-label">Sign in to Geoportal</span></calcite-button>
+          </div>
+          <div id="connections-management" class="connection-management">
+            <h3>Manage connections</h3>
+            <div class="resource-actions">
+              <calcite-button id="connection-add" icon-start="plus" scale="l">Add connection</calcite-button>
+              <calcite-button id="connection-edit" appearance="outline" icon-start="pencil" scale="l">Edit settings</calcite-button>
+              <calcite-button id="connection-requests" appearance="outline" scale="l">View member requests</calcite-button>
+            </div>
+            <div id="connection-request-list"></div>
+          </div>
+          <div id="connection-proposal" hidden>
+            <p id="destination-permission" class="micro">Only Studio administrators can change shared connections. Members and group managers can request a Geoportal without granting anyone access.</p>
+            <calcite-block heading="Request a Geoportal" expandable>
+              <calcite-label>Name<calcite-input id="proposal-name" max-length="80" scale="l"></calcite-input></calcite-label>
+              <calcite-label>Geoportal application URL<calcite-input id="proposal-url" type="url" max-length="2000" scale="l" placeholder="https://catalog.example.org/geoportal"></calcite-input></calcite-label>
+              <p class="micro">Sends the name and URL to the Studio administrators, replacing your previous pending request. It does not contact the server.</p>
+              <calcite-button id="proposal-send" appearance="outline" scale="l">Send request</calcite-button>
+            </calcite-block>
+          </div>
+          <calcite-block id="connection-administrators" heading="Administrators" expandable hidden>
+            <div class="administrator-fields">
+              <p class="micro">Administrators add and edit Geoportal connections for everyone. They cannot change this list or folder access.</p>
+              <calcite-combobox id="administrators-group" label="Administrator group" label-text="Administrator group" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+                <calcite-combobox-item value="none" heading="No group" selected></calcite-combobox-item>
+              </calcite-combobox>
+              <p class="micro">Everyone in this group becomes an administrator. Choose a group whose membership you control.</p>
+              <calcite-label>People<calcite-text-area id="administrators-usernames" scale="l" rows="3" placeholder="user.one"></calcite-text-area></calcite-label>
+              <p class="micro">One ArcGIS username per line. You always stay an administrator. Changes apply when they next open Studio.</p>
+              <calcite-label layout="inline"><calcite-checkbox id="administrators-consent" scale="l"></calcite-checkbox>I confirm these people can add and edit connections for everyone using Studio.</calcite-label>
+              <calcite-button id="administrators-save" scale="l" disabled>Save administrators</calcite-button>
+              <p id="administrators-status" class="micro" role="status"></p>
+            </div>
+          </calcite-block>
+          <p id="connection-request-status" class="micro" role="status"></p>
+      </div>
+      <calcite-button id="connections-import-history" appearance="transparent" hidden>Import history</calcite-button>
+      </section>
+      <section id="sidebar-settings" class="sidebar-body" aria-label="Settings" hidden>
+        <h2>Appearance</h2>
+        <fieldset class="theme-options" aria-describedby="studio-theme-hint">
+          <legend>Theme</legend>
+          <label><input type="radio" name="studio-theme" value="light">Light</label>
+          <label><input type="radio" name="studio-theme" value="dark">Dark</label>
+          <label><input type="radio" name="studio-theme" value="system" checked>System</label>
+        </fieldset>
+        <p id="studio-theme-hint" class="micro">System follows your device’s appearance. Your choice is saved in this browser.</p>
+        <p id="studio-theme-status" class="micro" role="status"></p>
+      </section>
+      <section id="activity-log-dialog" class="sidebar-body" aria-label="Log" aria-describedby="activity-log-hint" hidden>
+        <h2>Activity log</h2>
+        <p id="activity-log-hint" class="micro">Studio activity in this tab, newest first. Clears on sign-out. Links never include query strings or credentials.</p>
+        <calcite-label layout="inline"><calcite-checkbox id="activity-log-problems" scale="l"></calcite-checkbox>Problems only</calcite-label>
+        <div class="sidebar-log-actions">
+          <calcite-button id="activity-log-clear" appearance="outline" kind="neutral">Clear log</calcite-button>
+          <calcite-button id="activity-log-copy" appearance="outline" icon-start="copy">Copy</calcite-button>
+          <calcite-button id="activity-log-download" icon-start="download">Download</calcite-button>
+        </div>
+        <p id="activity-log-empty" class="empty-state" hidden>Nothing yet. Connecting sources, extracting, reviewing and publishing are recorded here.</p>
+        <p id="activity-log-status" class="micro" role="status"></p>
+        <ol id="activity-log-list" class="activity-list" aria-label="Activity, newest first"></ol>
+      </section>
+    </calcite-dialog>
+    <calcite-dialog id="connection-settings" heading="Add Geoportal connection" modal width-scale="s">
+      <div class="publisher-body">
+          <calcite-notice id="setup-status" open hidden width="full"><span id="setup-message" slot="message"></span></calcite-notice>
+          <form id="destination-form" hidden>
+            <h3>1. Geoportal address</h3>
+            <calcite-label>Name<calcite-input id="destination-name" scale="l" max-length="80" required></calcite-input></calcite-label>
+            <calcite-label>Geoportal application URL<calcite-input id="destination-url" type="url" scale="l" placeholder="https://example.org" required></calcite-input></calcite-label>
+            <calcite-button id="destination-discover" type="button" scale="l" appearance="outline">Discover sign-in method</calcite-button>
+            <p class="micro">Checks the Geoportal's advertised sign-in method without sending credentials.</p>
+            <h3>2. Sign-in method</h3>
+            <calcite-combobox id="destination-auth" label="Authentication method" label-text="Authentication method" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+              <calcite-combobox-item value="basic" heading="Username and password (Basic API)"></calcite-combobox-item>
+              <calcite-combobox-item value="arcgis-oauth" heading="ArcGIS organization sign-in"></calcite-combobox-item>
+              <calcite-combobox-item value="geoportal-oauth" heading="Geoportal browser sign-in (OAuth)"></calcite-combobox-item>
+              <calcite-combobox-item value="unsupported" heading="Setup needed / other integration" selected></calcite-combobox-item>
+            </calcite-combobox>
+            <div id="destination-oauth-fields" hidden>
+              <calcite-label>OAuth client ID<calcite-input id="destination-client-id" scale="l" max-length="200" aria-describedby="destination-client-help"></calcite-input></calcite-label>
+              <p id="destination-client-help" class="micro">Enter Studio's client ID, not Geoportal's app ID or a client secret.</p>
+              <calcite-label id="destination-portal-field" hidden>ArcGIS organization or Portal URL<calcite-input id="destination-portal-url" type="url" scale="l" placeholder="https://organization.maps.arcgis.com"></calcite-input></calcite-label>
+              <calcite-button id="destination-use-studio" type="button" appearance="outline" scale="l">Use Studio's ArcGIS registration</calcite-button>
+              <calcite-label>Studio redirect URL<calcite-input id="destination-callback" read-only scale="l" aria-describedby="destination-callback-help"></calcite-input></calcite-label>
+              <p id="destination-callback-help" class="micro">Only a separate Geoportal OAuth sign-in needs this redirect. Matching Portal and Studio client reuse your account without another redirect.</p>
+            </div>
+            <calcite-label layout="inline"><calcite-checkbox id="destination-consent" scale="l"></calcite-checkbox>I trust this Geoportal and provider with my sign-in credentials.</calcite-label>
+            <calcite-button id="destination-save" type="submit" scale="l" disabled>Save connection</calcite-button>
+          </form>
+          <calcite-button id="destination-test" scale="l" appearance="outline" hidden>Use this Geoportal</calcite-button>
+          <p id="destination-save-help" class="micro"></p>
+          <calcite-button id="connection-settings-back" appearance="transparent" icon-start="chevron-left" scale="l">Back to connections</calcite-button>
+      </div>
+    </calcite-dialog>
+    <calcite-dialog id="source-setup-dialog" heading="Server / NAS folder access" modal width-scale="m">
+      <div class="publisher-body">
+        <h3 id="source-setup-heading" tabindex="-1">Server / NAS access</h3>
+        <p class="micro">This dialog manages server or NAS folders only. Blob and S3 use the path in Sources and Studio's configured runtime access.</p>
+        <calcite-notice id="source-setup-notice" open width="full"><span id="source-setup-message" slot="message"></span></calcite-notice>
+        <calcite-combobox id="source-setup-folder" label="Approved folder" label-text="Approved folder" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+        <p id="source-setup-path" class="micro"></p>
+        <p id="source-setup-assets" class="micro"></p>
+        <calcite-button id="source-setup-check" appearance="outline" scale="l">Check folder and worker</calcite-button>
+        <calcite-combobox id="source-setup-target" label="Access identity provider" label-text="Geoportal account scope" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed"></calcite-combobox>
+        <p class="micro">Choose which Geoportal's usernames this rule applies to. This does not select a publishing destination or publish imagery.</p>
+        <calcite-label>Authorized Geoportal usernames<calcite-input id="source-setup-users" scale="l" max-length="20100" placeholder="user.one, user.two"></calcite-input></calcite-label>
+        <calcite-button id="source-setup-use-account" appearance="transparent" hidden>Add my Geoportal account</calcite-button>
+        <p class="micro">Separate exact Geoportal usernames with commas. Add destinations in Connections.</p>
+        <calcite-label layout="inline"><calcite-checkbox id="source-setup-consent" scale="l"></calcite-checkbox>I confirm this folder's access rules for the selected destination. Saving replaces this rule's username list; removing revokes this rule.</calcite-label>
+        <div class="button-row">
+          <calcite-button id="source-setup-save" scale="l" disabled>Save source access</calcite-button>
+          <calcite-button id="source-setup-remove" scale="l" appearance="outline" kind="danger" disabled>Remove access rule</calcite-button>
+        </div>
+        <calcite-block heading="Access rules and limits" expandable>
+          <p>Setup does not upload, host or publish files. Studio sign-in alone does not grant source access.</p>
+          <p>Shares and Docker must already be available. The worker check does not verify the deployment-managed asset URL.</p>
+          <p>Removing a rule does not remove access granted by overlapping rules.</p>
+        </calcite-block>
+      </div>
+    </calcite-dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

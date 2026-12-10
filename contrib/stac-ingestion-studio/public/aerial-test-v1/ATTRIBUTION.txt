@@ -1,0 +1,13 @@
+Rumicucho Ruins
+@MantisView; contributors of the Open Imagery Network / OpenAerialMap
+Source: https://oin-hotosm-temp.s3.amazonaws.com/58d86fafca8ed70011209f81/0/113fb2f2-d8dc-425a-97c2-20050a580192.tif
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+License statement: https://openaerialmap.org/about/
+Downloaded in full; renamed locally. No pixel or georeference modifications.
+
+Santiago de Chiquitos zona urbana
+Nicolás Vargas Ramírez; contributors of the Open Imagery Network / OpenAerialMap
+Source: https://oin-hotosm-temp.s3.amazonaws.com/58e68fcfcfbcc90010aca42f/0/4263b034-c40e-4254-a70d-8b7cedbaded3.tif
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+License statement: https://openaerialmap.org/about/
+Downloaded in full; renamed locally. No pixel or georeference modifications.

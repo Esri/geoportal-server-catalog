@@ -1,0 +1,1 @@
+Synthetic imagery only. This file should be skipped by folder ingestion.

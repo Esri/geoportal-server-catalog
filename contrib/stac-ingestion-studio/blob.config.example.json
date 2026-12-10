@@ -1,0 +1,9 @@
+{
+  "tenantId": "00000000-0000-0000-0000-000000000001",
+  "browserClientId": "00000000-0000-0000-0000-000000000002",
+  "apiClientId": "00000000-0000-0000-0000-000000000003",
+  "publicOrigin": "https://studio.example.org",
+  "allowedRoots": [
+    "https://examplestorage.blob.core.windows.net/imagery/approved-folder"
+  ]
+}

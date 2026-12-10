@@ -1,0 +1,45 @@
+{
+  "name": "stac-ingestion-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test:metadata-api": "node --experimental-strip-types --test tests/descriptive-metadata.test.mjs tests/automation-api.test.mjs tests/mcp-oauth.test.mjs tests/geoportal.test.mjs",
+    "test:spatial-review": "node --experimental-strip-types --test tests/spatial-review.test.ts",
+    "test:spatial-review:browser": "node --test tests/spatial-review.test.browser.mjs",
+    "build": "npm run typecheck && vite build && node scripts/copy-assets.mjs",
+    "build:check": "node scripts/build-check.mjs",
+    "start": "node server.mjs",
+    "test": "node --experimental-strip-types --test tests/domain.test.ts tests/descriptive-metadata.test.mjs tests/automation-api.test.mjs tests/mcp-oauth.test.mjs tests/collection-access.test.ts tests/workspace.test.ts tests/workspace-drafts.test.mjs tests/blob.test.mjs tests/cloud-sources.test.mjs tests/source-registry.test.mjs tests/static-stac-source.test.mjs tests/aws-entra-credentials.test.mjs tests/release.test.mjs tests/package.test.mjs tests/test-kit.test.mjs tests/geoportal.test.mjs tests/geoportal-auth.test.mjs tests/studio-identity.test.mjs tests/imagery-links.test.mjs tests/geoportal-assets.test.mjs tests/sources.test.mjs tests/source-setup.test.mjs tests/thumbnails.test.mjs tests/automation.test.mjs tests/product-integration.test.mjs tests/static.test.mjs tests/iso-compatibility.test.mjs tests/review-enhancements.test.mjs tests/review.test.ts tests/spatial-review.test.ts tests/spatial-capabilities.test.mjs tests/activity-log.test.ts",
+    "release": "node scripts/activate-release.mjs",
+    "package": "npm run build:check && node scripts/package.mjs",
+    "prepare:test-kit": "node scripts/generate-test-kit.mjs",
+    "test:browser": "npm run build:check && playwright test"
+  },
+  "dependencies": {
+    "@arcgis/core": "5.2.0",
+    "@arcgis/map-components": "5.2.0",
+    "@aws-sdk/client-s3": "3.1161.0",
+    "@aws-sdk/credential-providers": "3.1161.0",
+    "@azure/identity": "4.14.1",
+    "@azure/msal-browser": "4.30.0",
+    "@azure/storage-blob": "12.34.0",
+    "@esri/calcite-components": "5.2.0",
+    "@smithy/core": "3.38.1",
+    "@smithy/signature-v4": "5.7.5",
+    "fflate": "0.8.2",
+    "fast-xml-parser": "5.11.2",
+    "geotiff": "3.0.5",
+    "jose": "6.2.14",
+    "proj4": "2.22.0",
+    "swagger-ui-dist": "^5.36.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3",
+    "vite": "8.3.5"
+  }
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "59e62b8f3d6412ef72209f97",
+    "title": "Rumicucho Ruins",
+    "provider": "@MantisView",
+    "platform": "uav",
+    "sourceUrl": "https://oin-hotosm-temp.s3.amazonaws.com/58d86fafca8ed70011209f81/0/113fb2f2-d8dc-425a-97c2-20050a580192.tif",
+    "catalogUrl": "https://api.openaerialmap.org/meta",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseStatement": "https://openaerialmap.org/about/",
+    "attribution": "@MantisView; contributors of the Open Imagery Network / OpenAerialMap",
+    "acquisitionStart": "2017-03-26T05:00:00.000Z",
+    "acquisitionEnd": "2017-03-27T01:48:46.000Z",
+    "testingDatetime": "2017-03-26T05:00:00.000Z",
+    "dateNote": "For testing, use the interval start as an explicit representative time; it is not an exact exposure time.",
+    "path": "01-rumicucho-ecuador/rumicucho.tif",
+    "bytes": 16705817,
+    "sha256": "7be450024e29a1445e35f61c97776bd69901d7bb34de9902ac99d2b9227bda55",
+    "width": 8959,
+    "height": 13066,
+    "bands": 3,
+    "epsg": 4326,
+    "bbox": [
+      -78.4326308,
+      0.0105447,
+      -78.4288206,
+      0.0161391
+    ],
+    "alteration": "Downloaded in full; renamed locally. No pixel or georeference modifications.",
+    "samplePixelDecode": {
+      "width": 16,
+      "height": 16,
+      "samples": 768
+    }
+  },
+  {
+    "id": "59e62b903d6412ef72209ffe",
+    "title": "Santiago de Chiquitos zona urbana",
+    "provider": "Nicolás Vargas Ramírez",
+    "platform": "uav",
+    "sourceUrl": "https://oin-hotosm-temp.s3.amazonaws.com/58e68fcfcfbcc90010aca42f/0/4263b034-c40e-4254-a70d-8b7cedbaded3.tif",
+    "catalogUrl": "https://api.openaerialmap.org/meta",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "licenseStatement": "https://openaerialmap.org/about/",
+    "attribution": "Nicolás Vargas Ramírez; contributors of the Open Imagery Network / OpenAerialMap",
+    "acquisitionStart": "2016-10-18T13:54:00.000Z",
+    "acquisitionEnd": "2016-10-18T13:59:00.000Z",
+    "testingDatetime": "2016-10-18T13:54:00.000Z",
+    "dateNote": "For testing, use the interval start as an explicit representative time; it is not an exact exposure time.",
+    "path": "02-santiago-bolivia/santiago.tif",
+    "bytes": 13751990,
+    "sha256": "d40dcfd3b1dd30de86ac7ed9ef320007716d89491603b77504fff497ac5f9461",
+    "width": 8330,
+    "height": 8855,
+    "bands": 3,
+    "epsg": 4326,
+    "bbox": [
+      -59.6026424,
+      -18.3447514,
+      -59.5943124,
+      -18.3358964
+    ],
+    "alteration": "Downloaded in full; renamed locally. No pixel or georeference modifications.",
+    "samplePixelDecode": {
+      "width": 16,
+      "height": 16,
+      "samples": 768
+    }
+  }
+]

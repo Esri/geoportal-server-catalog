@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "source": "https://doc.esri.com/en/arcgis-pro/latest/help/data/imagery/satellite-sensor-raster-types.html",
+  "retrievedDate": "2026-11-02",
+  "scope": "Inventory of 49 sensor headings and their product-type labels, not a claim of ArcGIS raster-type equivalence. All is a selection option, not an additional product.",
+  "existingStac": {
+    "state": "generic-stac-input",
+    "condition": "Existing standards-compliant STAC metadata can describe any of these sensors through Studio's separate STAC path. This is not a vendor raw reader, raster decoder, scientific processing, or vendor validation claim."
+  },
+  "rawDefault": "not-implemented",
+  "productCoverageRule": "Only nativeProducts explicitly listed on a sensor have partial native ingestion support, within the adapter's named formats. Every other listed product is not-implemented. Synthetic fixture validation is not real vendor delivery validation. No normalized-manifest fallback.",
+  "dynamicReaders": {
+    "vector": {
+      "state": "implemented-reader-driven",
+      "reader": "GDAL/OGR",
+      "formats": ["Shapefile datasets with companion files", "GeoPackage", "File Geodatabase directories"],
+      "itemUnit": "One Item per vector layer; layers with image-reference fields produce one Item per unique relative image path.",
+      "geometry": "Layer Items use the full transformed WGS84 extent envelope when a valid CRS and extent are available; oriented-image Items use a verified camera point when present.",
+      "time": "Only timezone-aware timestamps or complete date intervals are retained. Missing or partial values remain missing.",
+      "assets": "All discovered dataset components are linked for layer Items; image Items link approved inventory references and retain the source row.",
+      "limits": ["1,024 dataset component files", "1,000 layers", "5,000 output Items", "512 fields per layer", "100,000 features scanned for layer-level temporal metadata", "6 MiB metadata output"],
+      "validation": "Synthetic Shapefile, multi-layer GeoPackage, File Geodatabase and oriented-image fixtures; real delivery layouts are not certified."
+    },
+    "standalone": {
+      "state": "implemented-existing-reader",
+      "reader": "Existing isolated imagery, photo, video and LiDAR extractor",
+      "formats": [".tif", ".tiff", ".jp2", ".img", ".jpg", ".jpeg", ".png", ".mp4", ".mov", ".m4v", ".avi", ".las", ".laz", ".e57"],
+      "itemUnit": "One Item per independently recognized file when no native product manifest groups it.",
+      "limitations": ["Unrecognized formats fail explicitly", "No vendor equivalence or scientific processing is implied"]
+    }
+  },
+  "validationStates": {
+    "sentinel2": "Native synthetic SAFE L1C/L2A package tests; real public L1C metadata and mirrored L2A metadata tested with synthetic rasters; independent real public Sentinel COG sample tested. No complete public SAFE package validation.",
+    "landsat": "Native synthetic Collection 2 TM/ETM+/OLI-TIRS L1TP/L1GT/L1GS/L2SP/L2SR packages with JSON/XML/text metadata. Public USGS TM L2, ETM+ L1/L2 and OLI-TIRS XML/text/JSON metadata tested with synthetic rasters. No complete real Landsat package validation.",
+    "maxar": "Native XML synthetic WV02/WV03 P/eight-band Multi Standard2A single-tile packages; public vendor WV2 raster chip and public metadata hybrid tests. No complete real vendor delivery validation.",
+    "dimap": "Native synthetic DIMAP1 SPOT4/5 and DIMAP2 PHR/S6/S7 PRODUCT packages, including tile-grid cases; public GDAL SPOT metadata inspection. No complete real vendor delivery validation."
+  },
+  "implementedAdapters": [
+    {
+      "sensorHeadings": ["Sentinel-2"],
+      "source": "https://sentiwiki.copernicus.eu/web/s2-products",
+      "rawState": "implemented-partial",
+      "formats": ["compact SAFE Level-1C", "compact SAFE Level-2A"],
+      "recognition": ["MTD_MSIL1C.xml", "MTD_MSIL2A.xml"],
+      "required": "manifest.safe, each granule MTD_TL.xml, required spectral band set and all declared images/manifest components/masks, acquisition time and georeferencing",
+      "gaps": ["Historic noncompact SAFE", "SAFE archives", "antimeridian products", "complete real-package validation", "pixel integrity and manifest checksum validation"]
+    },
+    {
+      "sensorHeadings": ["Landsat 4–5 TM", "Landsat 7 ETM+", "Landsat 8", "Landsat 9"],
+      "metadataExample": "https://raw.githubusercontent.com/stactools-packages/landsat/main/tests/data-files/assets/LC08_L2SP_005009_20150710_20200908_02_T2_MTL.json",
+      "rawState": "implemented-partial",
+      "formats": ["Collection 2 MTL JSON/XML/text L1TP", "Collection 2 MTL JSON/XML/text L1GT", "Collection 2 MTL JSON/XML/text L1GS", "Collection 2 MTL JSON/XML/text L2SP", "Collection 2 MTL JSON/XML/text L2SR"],
+      "recognition": ["*_MTL.json", "*_MTL.xml", "*_MTL.txt"],
+      "required": "Sensor-specific TM/ETM+/OLI-TIRS spectral and thermal bands, quality and declared ancillary components; matching alternate metadata serializations; acquisition time and georeferencing",
+      "sources": [
+        "https://www.usgs.gov/landsat-missions/landsat-collection-2",
+        "https://github.com/opendatacube/eo-datasets/tree/develop/tests/integration/data/LE07_L1TP_107068_20220310_20220405_02_T1",
+        "https://github.com/rcfdtools/R.SIGE/blob/main/file/data/USGS/Landsat7/LE07_L2SP_008056_20030111_20200916_02_T1_MTL.json",
+        "https://github.com/alimohsenmaruf/Kuakata_Coastal_Forecast/blob/main/data/raw/LT05_L2SP_137045_19890221_20200916_02_T1/LT05_L2SP_137045_19890221_20200916_02_T1_MTL.json"
+      ],
+      "gaps": ["MSS", "Collection 1", "ARD layouts", "Level 3", "derived spectral indices/TOA reflectance/brightness temperature", "antimeridian products", "complete real-package validation"]
+    },
+    {
+      "sensorHeadings": ["WorldView-2", "WorldView-3"],
+      "rawState": "implemented-partial",
+      "formats": ["Native isd XML containing IMD/TIL; WV02/WV03; Standard2A/LV2A/Standard; GeoTIFF P or eight-band Multi; single tile"],
+      "recognition": ["XML content root isd, regardless of filename"],
+      "required": "Explicit satellite/product identity, acquisition time, TIL image references, matching raster bands/dimensions, authoritative extent and declared auxiliary assets",
+      "sources": ["https://www.maxar.com/products/satellite-imagery"],
+      "gaps": ["IMD-only", "QuickBird/GeoEye/other WorldView satellites", "other product levels", "SWIR", "pansharpening", "tiled mosaics", "NITF", "complete real-package validation"],
+      "evidenceDetails": "Source URLs pinned in extractor/products_maxar.py and tests/extractor-maxar.py"
+    },
+    {
+      "sensorHeadings": ["SPOT 5", "SPOT 6 and SPOT 7", "Pléiades"],
+      "additionalSensors": ["SPOT 4"],
+      "rawState": "implemented-partial",
+      "formats": ["DIMAP 1.1 SPOTSCENE_1A SPOT4 HRVIR M/X/I and SPOT5 HRG HM/T/X/J", "DIMAP 2.0 PRODUCT PHR_SENSOR 1A/1B, S6_SENSOR, S7_SENSOR; P/MS/PMS/MS-N/MS-X/PMS-N/PMS-X; composite TIFF/JP2 and complete regular tile grids"],
+      "recognition": ["METADATA.DIM", "DIM_*.XML"],
+      "required": "Documented profile/subprofile, explicit sensor/product/acquisition metadata, complete declared imagery/tile grid and auxiliary references, authoritative scene geometry; preserve RPC without applying it",
+      "sources": [
+        "https://gdal.org/en/stable/drivers/raster/dimap.html",
+        "https://github.com/OSGeo/gdal/tree/master/autotest/gdrivers/data",
+        "https://github.com/NeoGeographyToolkit/StereoPipeline/blob/master/src/asp/Camera/PleiadesXML.cc"
+      ],
+      "gaps": ["DMC", "SPOT 1–3", "Neo/VHR2020", "ortho/projected profiles", "mosaics", "combined bundles", "band-separated layouts", "other versions", "complete real-package validation"]
+    }
+  ],
+  "stageSuffixes": [".xml", ".json", ".safe", ".jp2", ".tif", ".tiff", ".img", ".gml", ".xsd", ".txt", ".dim", ".imd", ".rpb", ".til", ".jpg", ".jpeg", ".png", ".gpkg", ".shp", ".dbf", ".shx", ".prj", ".cpg", ".qix", ".sbn", ".sbx", ".las", ".laz", ".e57", ".mp4", ".mov", ".m4v", ".avi", ".hdf", ".h5", ".nc", ".ntf", ".nitf", ".gdbtable", ".gdbtablx", ".gdbindexes", ".gdbindex", ".freelist", ".spx", ".atx"],
+  "noProcessing": ["Pansharpening", "Orthorectification", "Radiometric calibration", "Band resampling", "Reflectance/temperature conversion", "Footprint extraction"],
+  "sensorInventory": [
+    {"sensor": "ASTER", "products": ["DEM", "L1B", "L1T", "Registered Radiance", "Surface Emissivity", "Surface Kinetic Temperature", "Surface Radiance", "Surface Reflectance"]},
+    {"sensor": "BlackSky", "products": ["Ortho", "NonOrtho"]},
+    {"sensor": "Cartosat", "products": ["Standard", "Ortho"]},
+    {"sensor": "DEIMOS-2", "products": ["Level 1"]},
+    {"sensor": "DMCii", "products": ["L1R", "L1T"]},
+    {"sensor": "DubaiSat-2", "products": ["Geo", "Radio"]},
+    {"sensor": "FORMOSAT-2", "products": ["Ortho", "Scene 1A", "Scene 2A"]},
+    {"sensor": "GeoEye-1", "products": ["Basic", "Orthorectified", "Orthorectified AComp", "Standard", "Standard AComp", "Standard Orthoready", "Standard Orthoready AComp"]},
+    {"sensor": "GF-1 PMS", "products": ["Level 1A", "Level 1C"]},
+    {"sensor": "GF-1 WFV", "products": ["Level 1A", "Level 1C"]},
+    {"sensor": "GF-2 PMS", "products": ["Level 1"]},
+    {"sensor": "GF-4", "products": ["Level 1"]},
+    {"sensor": "HJ 1A/1B CCD", "products": ["Level 2"]},
+    {"sensor": "IKONOS", "products": ["Geo", "GeoProfessional"]},
+    {"sensor": "Jilin-1", "products": ["Level 1"]},
+    {"sensor": "KOMPSAT-2", "products": ["Scene 1A", "Scene 2A"]},
+    {"sensor": "KOMPSAT-3", "products": ["Level 1G", "Level 1R", "Level 1O"]},
+    {"sensor": "Landsat 1–5 MSS", "products": ["Level 1 (L1G)"]},
+    {"sensor": "Landsat 4–5 TM", "rawState": "implemented-partial", "validation": "landsat", "nativeProducts": ["Level 1", "Surface Reflectance", "Surface Temperature"], "products": ["Brightness Temperature", "Level 1", "Level 3", "Spectral Indices", "Surface Reflectance", "Surface Temperature", "Top of Atmosphere Reflectance"]},
+    {"sensor": "Landsat 7 ETM+", "rawState": "implemented-partial", "validation": "landsat", "nativeProducts": ["Level 1 (L1G, L1T)", "Surface Reflectance", "Surface Temperature"], "products": ["Brightness Temperature", "Level 1 (L1G, L1T)", "Spectral Indices", "Surface Reflectance", "Surface Temperature", "Top of Atmosphere Reflectance", "Level 3"]},
+    {"sensor": "Landsat 8", "rawState": "implemented-partial", "validation": "landsat", "nativeProducts": ["Level 1 (L1G, L1T)", "Surface Reflectance", "Surface Temperature"], "products": ["Brightness Temperature", "Level 1 (L1G, L1T)", "Spectral Indices", "Surface Reflectance", "Surface Temperature", "Top of Atmosphere Reflectance", "Level 3"]},
+    {"sensor": "Landsat 9", "rawState": "implemented-partial", "validation": "landsat", "nativeProducts": ["Level 1 (L1G, L1T)", "Surface Reflectance", "Surface Temperature"], "products": ["Level 1 (L1G, L1T)", "Surface Reflectance", "Spectral Indices", "Top of Atmosphere Reflectance", "Brightness Temperature", "Surface Temperature"]},
+    {"sensor": "MAXAR (Analysis-ready data)", "products": ["All (no separate product type listed)"]},
+    {"sensor": "NCDRD", "products": ["Preprocessed P1/P2/P3", "Georeferenced G1/G2/G3", "Orthorectified R1/R2/R3"]},
+    {"sensor": "PlanetScope", "products": ["Level1 Basic Scene", "Level3 Ortho Scene"]},
+    {"sensor": "Pléiades", "rawState": "implemented-partial", "validation": "dimap", "nativeProducts": ["PRIMARY"], "products": ["ORTHO", "PRIMARY", "PROJECTED", "ORTHO REFLECTANCE", "PRIMARY REFLECTANCE", "PROJECTED REFLECTANCE", "ORTHO DISPLAY", "PRIMARY DISPLAY", "PROJECTED DISPLAY"]},
+    {"sensor": "Pléiades Neo", "products": ["ORTHO", "PRIMARY", "PROJECTED", "ORTHO REFLECTANCE", "PRIMARY REFLECTANCE", "PROJECTED REFLECTANCE", "ORTHO DISPLAY", "PRIMARY DISPLAY", "PROJECTED DISPLAY"]},
+    {"sensor": "SkySat", "products": ["Basic", "Ortho"]},
+    {"sensor": "QuickBird", "products": ["Basic", "Orthorectified", "Orthorectified AComp", "Standard", "Standard AComp", "Standard Orthoready", "Standard Orthoready AComp"]},
+    {"sensor": "RapidEye", "products": ["Level 1B", "Level 3A"]},
+    {"sensor": "Satellogic", "products": ["Basic L1 Basic", "Ortho L1D/L1DSR", "Orthoready L1C"]},
+    {"sensor": "Sentinel-2", "rawState": "implemented-partial", "validation": "sentinel2", "nativeProducts": ["Level1", "Level2"], "products": ["Level1", "Level2"]},
+    {"sensor": "Sentinel-3", "products": ["TOA Radiance Level 1", "Land & Atmosphere Level 2", "Land Surface Temperature Level 2", "Sea Surface Temperature Level 2", "Ocean & Atmosphere Level 2", "Synergy Level 2"]},
+    {"sensor": "SPOT 5", "rawState": "implemented-partial", "validation": "dimap", "nativeProducts": ["Scene 1A"], "products": ["Scene 1A", "Scene 2A", "SPOTView Ortho"]},
+    {"sensor": "SPOT 6 and SPOT 7", "rawState": "implemented-partial", "validation": "dimap", "nativeProducts": ["PRIMARY"], "products": ["ORTHO", "ORTHO DISPLAY", "ORTHO REFLECTANCE", "PRIMARY", "PRIMARY DISPLAY", "PRIMARY REFLECTANCE", "PROJECTED", "PROJECTED DISPLAY", "PROJECTED REFLECTANCE"]},
+    {"sensor": "SuperView-1", "products": ["Level1B", "Level2A", "Level3A"]},
+    {"sensor": "TeLeos-1", "products": ["Standard level 1", "OrthoReady level 2"]},
+    {"sensor": "THEOS-2", "products": ["PRIMARY", "PROJECTED", "ORTHO"]},
+    {"sensor": "TH-01", "products": ["Level 1", "Level 2"]},
+    {"sensor": "Vision-1", "products": ["ORTHO", "PRIMARY", "PROJECTED", "ORTHO REFLECTANCE", "PRIMARY REFLECTANCE", "PROJECTED REFLECTANCE", "ORTHO DISPLAY", "PRIMARY DISPLAY", "PROJECTED DISPLAY"]},
+    {"sensor": "WorldView-1", "products": ["Basic", "Standard", "Standard Orthoready", "Orthorectified"]},
+    {"sensor": "WorldView-2", "rawState": "implemented-partial", "validation": "maxar", "nativeProducts": ["Standard"], "products": ["Basic", "Orthorectified", "Orthorectified AComp", "Standard", "Standard AComp", "Standard Orthoready", "Standard Orthoready AComp"]},
+    {"sensor": "WorldView-3", "rawState": "implemented-partial", "validation": "maxar", "nativeProducts": ["Standard"], "products": ["Basic", "Orthorectified", "Orthorectified AComp", "Standard", "Standard AComp", "Standard Orthoready", "Standard Orthoready AComp"]},
+    {"sensor": "WorldView-4", "products": ["Basic", "Standard Orthoready"]},
+    {"sensor": "WorldView Legion", "products": ["Basic", "Orthorectified", "Orthorectified AComp", "Standard", "Standard AComp", "Standard Orthoready", "Standard Orthoready AComp"]},
+    {"sensor": "ZY02C HRC", "products": ["Level 1A", "Level 2A"]},
+    {"sensor": "ZY02C PMS", "products": ["Level 1", "Level 2"]},
+    {"sensor": "ZY3-CRESDA", "products": ["Level 1", "Level 2"]},
+    {"sensor": "ZY3-SASMAC", "products": ["Level 1"]}
+  ]
+}

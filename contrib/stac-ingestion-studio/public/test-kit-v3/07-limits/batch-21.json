@@ -1,0 +1,1287 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-1",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-1",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-2",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-2",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-3",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-3",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-4",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-4",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-5",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-5",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-6",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-6",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-7",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-7",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-8",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-8",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-9",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-9",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-10",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-10",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-11",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-11",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-12",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-12",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-13",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-13",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-14",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-14",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-15",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-15",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-16",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-16",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-17",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-17",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-18",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-18",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-19",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-19",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-20",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-20",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "type": "Feature",
+      "stac_version": "1.0.0",
+      "stac_extensions": [],
+      "id": "over-21",
+      "collection": "uat-coastal",
+      "bbox": [
+        4,
+        52.8,
+        4.2,
+        53
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              4,
+              52.8
+            ],
+            [
+              4.2,
+              52.8
+            ],
+            [
+              4.2,
+              53
+            ],
+            [
+              4,
+              53
+            ],
+            [
+              4,
+              52.8
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "title": "over-21",
+        "datetime": "2024-06-08T10:46:31Z",
+        "description": "Synthetic test imagery only."
+      },
+      "assets": {
+        "data": {
+          "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+          "type": "image/tiff; application=geotiff",
+          "roles": [
+            "data"
+          ]
+        }
+      },
+      "links": [
+        {
+          "rel": "collection",
+          "href": "https://example.org/uat-stac/collections/uat-coastal",
+          "type": "application/json"
+        }
+      ]
+    }
+  ],
+  "links": []
+}

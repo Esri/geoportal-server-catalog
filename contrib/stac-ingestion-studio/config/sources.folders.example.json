@@ -1,0 +1,13 @@
+{
+  "image": "stac-studio-extractor:1",
+  "maxBytes": 536870912,
+  "roots": [],
+  "folders": [
+    {
+      "id": "aerial",
+      "label": "Aerial imagery",
+      "location": "/imagery",
+      "assetBase": "https://imagery.example.invalid/aerial/"
+    }
+  ]
+}

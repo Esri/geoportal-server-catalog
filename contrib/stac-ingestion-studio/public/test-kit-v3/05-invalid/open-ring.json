@@ -1,0 +1,66 @@
+{
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [],
+  "id": "uat-import",
+  "collection": "uat-coastal",
+  "bbox": [
+    4,
+    52.8,
+    4.2,
+    53
+  ],
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          4,
+          52.8
+        ],
+        [
+          4.2,
+          52.8
+        ],
+        [
+          4.1,
+          53
+        ]
+      ]
+    ]
+  },
+  "properties": {
+    "title": "uat-import",
+    "datetime": "2024-06-08T10:46:31Z",
+    "description": "Synthetic test imagery only.",
+    "test_provenance": "Synthetic UAT fixture, not an observation."
+  },
+  "assets": {
+    "data": {
+      "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-a.tif",
+      "type": "image/tiff; application=geotiff",
+      "roles": [
+        "data"
+      ]
+    },
+    "overview": {
+      "href": "https://studio.example.test/test-kit-v3/01-imagery/coastal-b.tif",
+      "type": "image/tiff; application=geotiff",
+      "roles": [
+        "overview"
+      ]
+    }
+  },
+  "links": [
+    {
+      "rel": "collection",
+      "href": "https://example.org/uat-stac/collections/uat-coastal",
+      "type": "application/json"
+    },
+    {
+      "rel": "self",
+      "href": "https://example.org/uat-stac/old-item.json",
+      "type": "application/json"
+    }
+  ]
+}

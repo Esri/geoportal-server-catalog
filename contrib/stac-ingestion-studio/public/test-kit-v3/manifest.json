@@ -1,0 +1,3294 @@
+{
+  "version": 1,
+  "fixtureType": "synthetic-edge-cases",
+  "files": [
+    {
+      "path": "01-imagery/coastal-a.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Valid 2x2 EPSG:4326; bbox [4,52.8,4.2,53]"
+    },
+    {
+      "path": "01-imagery/coastal-b.tif",
+      "bytes": 1032,
+      "sha256": "919724854c0efe604ccf0f4fb73a1885b7222a69f85d6b648fe32f641720ba1c",
+      "purpose": "Valid 2x2 EPSG:4326; bbox [4.2,52.9,4.4,53.1]"
+    },
+    {
+      "path": "02-folder/zone A/coastal-a.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Nested-path / URL-space encoding case"
+    },
+    {
+      "path": "02-folder/zone B/coastal-b.tif",
+      "bytes": 1032,
+      "sha256": "919724854c0efe604ccf0f4fb73a1885b7222a69f85d6b648fe32f641720ba1c",
+      "purpose": "Nested-path / URL-space encoding case"
+    },
+    {
+      "path": "02-folder/notes.txt",
+      "bytes": 73,
+      "sha256": "86180ddda81780b227a5083968e64fb0e3617813fa50c258b60ef3c69405f27f",
+      "purpose": "Unsupported folder entry"
+    },
+    {
+      "path": "03-updated/coastal-a.tif",
+      "bytes": 1048,
+      "sha256": "faeafa13d8f7490dec85a3be1d6a124f8d41bd603f973da7214d6c36c3683b8b",
+      "purpose": "Same basename, changed byte size and 3x2 dimensions; bbox [4,52.8,4.3,53]"
+    },
+    {
+      "path": "expected/coastal-batch.json",
+      "bytes": 2609,
+      "sha256": "518b518f29ab3db672aecdc5bd4da8467ae66a8b31340894f37d232949352c49",
+      "purpose": "Semantic reference for F, not another input for that batch"
+    },
+    {
+      "path": "04-stac/valid-item.json",
+      "bytes": 1369,
+      "sha256": "ae378b1829ce4ca2e3be845f1c605d1451691ca674f2bd2b983b53341b9e7c48",
+      "purpose": "Valid item; triangle, extra property and secondary asset must survive"
+    },
+    {
+      "path": "04-stac/valid-batch.json",
+      "bytes": 2603,
+      "sha256": "ed83812d1954229308e675953b9c1ca41257863e22530fedd31324d0b9ae39e6",
+      "purpose": "Valid two-item import"
+    },
+    {
+      "path": "05-invalid/broken.json",
+      "bytes": 1,
+      "sha256": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+      "purpose": "Deliberate JSON syntax error"
+    },
+    {
+      "path": "05-invalid/collection.json",
+      "bytes": 77,
+      "sha256": "55e66ca57a36775ee7503af35c87b65b1f03b103aa2980f6b2d421abd538af33",
+      "purpose": "Deliberately unsupported Collection definition"
+    },
+    {
+      "path": "05-invalid/open-ring.json",
+      "bytes": 1320,
+      "sha256": "92f840605c4efedfedad9625efe3fd0e56a4f8a1550de3773b10e09043132640",
+      "purpose": "Deliberately unclosed ring"
+    },
+    {
+      "path": "05-invalid/bad-version.json",
+      "bytes": 1369,
+      "sha256": "31ea723247462b972207d1a84e23ce7dd17db7467b275ca564b97f4db71deeae",
+      "purpose": "Deliberately unsupported STAC version"
+    },
+    {
+      "path": "05-invalid/signed-secondary.json",
+      "bytes": 1399,
+      "sha256": "9df5205f3285e6a7fcbcdc85f48f467f85474d1a32ced7dbcca0432241aa92c8",
+      "purpose": "Deliberate fake signed URL; contains no credential"
+    },
+    {
+      "path": "05-invalid/broken.tif",
+      "bytes": 33,
+      "sha256": "83d0cd37c5b34543e4bca85bf024a54e7921019796212623d55766497378d4ab",
+      "purpose": "Non-empty file passes shallow readability but fails extraction"
+    },
+    {
+      "path": "05-invalid/empty.tif",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "purpose": "Empty representative read must fail"
+    },
+    {
+      "path": "06-special/unsupported-crs.tif",
+      "bytes": 1032,
+      "sha256": "7ee66f28abd574319060bcd505e6a31cf5a0ffdac24c353abd210d79db99806b",
+      "purpose": "Unknown geographic CRS; verified synthetic bounds [4,52.8,4.2,53]"
+    },
+    {
+      "path": "06-special/long-name/unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Long unbroken filename; change its overlong Item ID to uat-long"
+    },
+    {
+      "path": "07-limits/batch-20.json",
+      "bytes": 25271,
+      "sha256": "132a67f3dbc7d02dc28fcdc0828c2738dbc02ba01992f937ad5add4e8ddd6348",
+      "purpose": "Accepted 20-item collection"
+    },
+    {
+      "path": "07-limits/batch-21.json",
+      "bytes": 26490,
+      "sha256": "b94058ab34f39eb1a4cf18038f84b5d9b51abf9252c83a271de436c9e65261e7",
+      "purpose": "Accepted above former 20-item collection limit"
+    },
+    {
+      "path": "07-limits/individual-21/item-01.json",
+      "bytes": 1012,
+      "sha256": "e35a6f33172c5a1e4815d5ea89faeeb6cfe43c061e539ae3562d3a70acdf400d",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-02.json",
+      "bytes": 1012,
+      "sha256": "e40ba37d1d791050fdfd3ba2167ffe0850b44f45f31f1ba32b259575fe67e765",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-03.json",
+      "bytes": 1012,
+      "sha256": "7b8c19652a490db1bac77e1d6cf2c8c42ed7c6ccc33b4b676ad726205e612717",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-04.json",
+      "bytes": 1012,
+      "sha256": "697f388659d74e02876a3119c52494480f7ca846f97109075df43cf1e1b6dea2",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-05.json",
+      "bytes": 1012,
+      "sha256": "89ffdd20b5ac7d05ff8f84c5312bc54faf4e39b52f429bb096b0fec312e9c405",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-06.json",
+      "bytes": 1012,
+      "sha256": "6b922af291f6b02cc2086afb48227c3f3ffc2c7ff148f4b7f1ff1427540e89e3",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-07.json",
+      "bytes": 1012,
+      "sha256": "5bb056c5d5e0a4d66f2c9b9f002741251b440f34599182ff25b25e6070772474",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-08.json",
+      "bytes": 1012,
+      "sha256": "1110188bcf064c94398d4bc29f37ca2d4b082657d37c87c0b1432700130de7bc",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-09.json",
+      "bytes": 1012,
+      "sha256": "7352b186dd820a37da58b28eda1972b93480d860979f478edd7dfcf09b2561e3",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-10.json",
+      "bytes": 1014,
+      "sha256": "388b81a15ca65edb3ca9c5b135ff3f83cd411826aff56d6b21e2d508ff783da4",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-11.json",
+      "bytes": 1014,
+      "sha256": "ad087d8118ddee4a93c8eb57ed9148b6604add2719a9fabd2a04e93abcebbbbf",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-12.json",
+      "bytes": 1014,
+      "sha256": "e5e6fcd5c85f26db9e03974e32e1ba4d53b9c9677d282d17908bfa48d2ca4aba",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-13.json",
+      "bytes": 1014,
+      "sha256": "5d05b54ce241c619e673eb52dc37c27549b8aefc30a03efb804e844e2d1c9099",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-14.json",
+      "bytes": 1014,
+      "sha256": "d00b7a2e6d5e1568d137c034a0518c8aecd67f8e8b689228148cf0c5adc8cf10",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-15.json",
+      "bytes": 1014,
+      "sha256": "bfc67c0708544adf7bf5d7c33e8fa7ed2246de680637515734acabfdb709c9eb",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-16.json",
+      "bytes": 1014,
+      "sha256": "02ab3b130cb77e54c3285138a5d3e14dca55fb3c6dbab20268d2b163a47c6024",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-17.json",
+      "bytes": 1014,
+      "sha256": "be69af4b3e066f6b171b7a6bb663f17714bdae6b05627733cfe9f3057bb9759a",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-18.json",
+      "bytes": 1014,
+      "sha256": "40ca4974ea276be65e439170e6b32dd557b141107b47cc43a858dff9dc8e6ec5",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-19.json",
+      "bytes": 1014,
+      "sha256": "dd8bee4cb4d9db8a2e3f33b5a698f2a5781107ed57885c5cdff308238377eaad",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-20.json",
+      "bytes": 1014,
+      "sha256": "07cbb48a6d06f96ec88c0c419096dd10d2b6f15406f0fdc4ed6677160388abe1",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/individual-21/item-21.json",
+      "bytes": 1014,
+      "sha256": "fb5de80f9041394f5360b52ea7be8f7d60a23b2f539753cb1761d4e307fea7b7",
+      "purpose": "Select all 21 to verify folder selection"
+    },
+    {
+      "path": "07-limits/over-5mb.json",
+      "bytes": 5243898,
+      "sha256": "3fe8ae018517d560111deb19deeaf037e1b5e99d6a75c50cff618202eae77ae3",
+      "purpose": "Valid JSON beyond the 5 MiB size guard"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-001.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-002.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-003.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-004.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-005.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-006.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-007.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-008.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-009.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-010.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-011.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-012.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-013.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-014.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-015.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-016.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-017.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-018.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-019.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-020.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-021.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-022.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-023.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-024.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-025.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-026.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-027.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-028.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-029.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-030.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-031.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-032.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-033.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-034.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-035.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-036.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-037.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-038.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-039.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-040.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-041.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-042.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-043.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-044.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-045.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-046.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-047.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-048.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-049.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-050.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-051.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-052.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-053.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-054.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-055.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-056.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-057.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-058.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-059.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-060.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-061.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-062.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-063.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-064.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-065.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-066.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-067.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-068.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-069.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-070.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-071.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-072.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-073.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-074.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-075.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-076.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-077.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-078.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-079.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-080.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-081.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-082.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-083.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-084.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-085.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-086.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-087.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-088.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-089.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-090.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-091.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-092.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-093.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-094.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-095.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-096.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-097.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-098.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-099.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-100.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-101.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-102.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-103.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-104.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-105.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-106.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-107.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-108.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-109.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-110.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-111.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-112.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-113.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-114.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-115.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-116.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-117.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-118.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-119.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-120.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-121.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-122.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-123.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-124.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-125.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-126.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-127.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-128.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-129.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-130.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-131.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-132.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-133.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-134.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-135.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-136.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-137.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-138.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-139.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-140.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-141.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-142.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-143.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-144.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-145.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-146.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-147.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-148.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-149.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-150.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-151.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-152.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-153.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-154.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-155.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-156.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-157.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-158.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-159.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-160.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-161.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-162.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-163.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-164.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-165.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-166.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-167.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-168.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-169.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-170.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-171.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-172.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-173.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-174.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-175.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-176.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-177.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-178.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-179.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-180.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-181.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-182.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-183.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-184.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-185.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-186.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-187.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-188.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-189.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-190.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-191.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-192.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-193.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-194.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-195.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-196.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-197.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-198.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-199.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-200.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-201.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-202.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-203.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-204.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-205.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-206.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-207.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-208.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-209.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-210.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-211.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-212.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-213.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-214.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-215.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-216.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-217.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-218.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-219.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-220.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-221.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-222.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-223.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-224.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-225.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-226.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-227.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-228.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-229.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-230.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-231.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-232.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-233.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-234.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-235.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-236.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-237.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-238.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-239.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-240.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-241.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-242.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-243.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-244.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-245.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-246.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-247.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-248.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-249.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-250.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-251.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-252.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-253.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-254.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-255.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-256.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-257.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-258.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-259.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-260.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-261.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-262.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-263.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-264.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-265.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-266.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-267.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-268.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-269.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-270.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-271.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-272.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-273.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-274.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-275.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-276.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-277.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-278.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-279.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-280.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-281.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-282.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-283.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-284.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-285.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-286.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-287.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-288.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-289.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-290.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-291.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-292.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-293.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-294.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-295.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-296.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-297.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-298.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-299.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-300.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-301.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-302.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-303.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-304.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-305.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-306.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-307.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-308.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-309.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-310.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-311.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-312.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-313.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-314.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-315.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-316.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-317.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-318.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-319.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-320.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-321.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-322.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-323.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-324.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-325.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-326.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-327.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-328.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-329.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-330.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-331.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-332.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-333.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-334.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-335.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-336.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-337.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-338.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-339.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-340.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-341.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-342.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-343.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-344.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-345.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-346.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-347.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-348.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-349.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-350.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-351.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-352.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-353.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-354.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-355.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-356.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-357.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-358.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-359.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-360.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-361.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-362.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-363.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-364.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-365.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-366.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-367.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-368.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-369.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-370.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-371.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-372.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-373.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-374.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-375.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-376.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-377.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-378.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-379.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-380.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-381.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-382.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-383.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-384.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-385.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-386.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-387.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-388.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-389.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-390.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-391.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-392.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-393.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-394.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-395.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-396.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-397.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-398.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-399.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-400.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-401.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-402.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-403.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-404.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-405.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-406.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-407.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-408.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-409.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-410.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-411.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-412.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-413.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-414.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-415.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-416.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-417.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-418.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-419.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-420.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-421.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-422.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-423.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-424.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-425.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-426.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-427.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-428.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-429.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-430.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-431.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-432.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-433.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-434.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-435.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-436.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-437.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-438.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-439.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-440.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-441.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-442.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-443.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-444.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-445.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-446.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-447.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-448.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-449.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-450.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-451.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-452.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-453.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-454.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-455.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-456.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-457.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-458.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-459.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-460.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-461.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-462.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-463.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-464.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-465.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-466.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-467.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-468.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-469.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-470.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-471.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-472.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-473.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-474.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-475.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-476.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-477.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-478.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-479.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-480.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-481.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-482.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-483.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-484.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-485.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-486.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-487.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-488.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-489.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-490.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-491.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-492.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-493.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-494.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-495.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-496.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-497.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-498.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-499.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-500.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/inventory-501/tile-501.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional inventory capacity rejection"
+    },
+    {
+      "path": "07-limits/deep-root/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12/d13/d14/d15/d16/d17/d18/d19/d20/d21/d22/d23/d24/d25/d26/d27/d28/d29/d30/d31/d32/d33/deep.tif",
+      "bytes": 1032,
+      "sha256": "864a69eb0e1d424768f871985ae5ceddfbeaf97f55e4e6f4de416fcf60026c37",
+      "purpose": "Optional 33-level folder rejection"
+    },
+    {
+      "path": "07-limits/source-plans.csv",
+      "bytes": 920,
+      "sha256": "f647347473d46532ca795f21967402b7d74e81c5d8288690727f875092e38a94",
+      "purpose": "First 20 source plans accepted; the 21st rejected"
+    },
+    {
+      "path": "READ-ME.md",
+      "bytes": 4314,
+      "sha256": "fa117bc42fbdba4c99ca9a1ebac814396ad154260d82d9928884789d8f36901f",
+      "purpose": "Offline acceptance procedure"
+    },
+    {
+      "path": "scorecard.csv",
+      "bytes": 357,
+      "sha256": "a29630053f59bf98ab9e6bdbb0de6502d40f54deca26b185d4e5c348d6a8a741",
+      "purpose": "Manual acceptance record"
+    },
+    {
+      "path": "guide.pdf",
+      "bytes": 220241,
+      "sha256": "683327c76d095cbb83ed1914e0f22c1db0ca488ca7f3af52d100d1f2db97c2cd",
+      "purpose": "Printable guide; real aerial journey, two source cards and synthetic cases"
+    }
+  ]
+}

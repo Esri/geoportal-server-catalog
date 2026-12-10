@@ -1,0 +1,8 @@
+Case,Scenario,Result (Pass/Fail/Not applicable/Blocked),Device,Browser,Observed result,Evidence
+RA,Two real aerial folders,,,,,
+A,"Connect and browse a test source",,,,,
+B,"Try the built-in sample",,,,,
+C,"Import an existing item or batch",,,,,
+D,"Recover from invalid input",,,,,
+E,"Exercise documented limits",,,,,
+F,"Verify the publishing boundary",,,,,

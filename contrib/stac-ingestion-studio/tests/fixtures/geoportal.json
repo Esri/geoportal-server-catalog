@@ -1,0 +1,8 @@
+{
+  "publicOrigin": "https://studio.example.test",
+  "defaultTarget": "local",
+  "targets": [
+    { "id": "local", "label": "Local Geoportal", "target": "https://geoportal.example.test/geoportal" },
+    { "id": "azure", "label": "Azure Geoportal", "target": "https://azure.example.test/geoportal" }
+  ]
+}
