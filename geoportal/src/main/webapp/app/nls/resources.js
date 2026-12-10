@@ -645,7 +645,12 @@ define({
 	},	
 	searchMap:{
 		map2D:"2D Map",
-		map3D:"3D Map"	
+		map3D:"3D Map",
+		spatialFilterMap:"Spatial filter map",
+		previewMap:"Preview map",
+		itemFootprintMap:"Item footprint map",
+		collectionsMap:"Collections map",
+		geoExtentMap:"Geographic extent map"
 	}
   }
 });

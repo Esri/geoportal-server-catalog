@@ -38,7 +38,8 @@ define([
   "esri4/layers/GeoJSONLayer",
   "app/main/ItemListPanel",
   "app/main/ConfirmModal",
-  "app/main/StatusModal"
+  "app/main/StatusModal",
+  "app/etc/util"
 ], function (
   declare,
   lang,
@@ -63,7 +64,8 @@ define([
   AppClient,appTopics,GeoJSONLayer,
   ItemListPanel,
   ConfirmModal,
-  StatusModal
+  StatusModal,
+  util
 ) {
   var oThisClass = declare([Templated], {
     i18n: i18n,
@@ -2823,6 +2825,7 @@ define([
         center: mapProps.center,
         zoom: mapProps.zoom,
       });
+      util.setMapViewAccessibleName(view, this.i18n.searchMap.collectionsMap);
 	  
       if (typeof v === "string" && v.length > 0) {
         v = util.checkMixedContent(v);

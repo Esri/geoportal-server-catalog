@@ -394,6 +394,7 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
       	  zoom: mapProps.zoom      	  
       	});
       
+      util.setMapViewAccessibleName(this.view, i18n.searchMap.spatialFilterMap);
       this.view.ui.remove("attribution");   
       if (typeof v === "string" && v.length > 0) {
         v =  util.checkMixedContent(v);

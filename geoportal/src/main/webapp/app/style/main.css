@@ -854,7 +854,7 @@ g-item-card-content-info .g-item-card .g-item-title {
   display: flex;
   align-items: center;
   margin-right: 15px;
-  color: #6b6b6b;
+  color: #555555; /* WCAG AAA: 7.46:1 on #fff (was #6b6b6b, 5.33:1) */
 }
 
 .g-item-card-info svg {

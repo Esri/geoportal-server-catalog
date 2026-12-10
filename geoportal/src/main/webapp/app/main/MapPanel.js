@@ -581,7 +581,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       this.mapView = mapView;
       this.sceneView = sceneView;
       this.activeView = mapView;
-      this._labelViewSurface(mapView, "2D map");
+      this._labelViewSurface(mapView, i18resources.searchMap.map2D);
       
       // Add initial layer after both views are ready and assigned
       if (!this.mapWasInitialized) {

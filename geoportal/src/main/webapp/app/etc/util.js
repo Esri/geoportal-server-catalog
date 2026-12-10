@@ -50,6 +50,31 @@ function (lang) {
     {
     	let doc = new DOMParser().parseFromString(inputVal, 'text/html');
         return doc.body.textContent || "Invalid Setting";
+    },
+
+    /**
+     * Gives the focusable ArcGIS JS 4.x view surface (div.esri-view-surface)
+     * an accessible name and role (WCAG 4.1.2 Name, Role, Value).
+     * @param view the MapView/SceneView
+     * @param label the accessible name
+     */
+    setMapViewAccessibleName: function(view, label) {
+      if (!view) return;
+      label = label || "Map";
+      var apply = function() {
+        var container = view.container;
+        if (typeof container === "string") container = document.getElementById(container);
+        if (!container || !container.querySelectorAll) return;
+        var surfaces = container.querySelectorAll(".esri-view-surface");
+        Array.prototype.forEach.call(surfaces, function(nd) {
+          nd.setAttribute("aria-label", label);
+          if (!nd.getAttribute("role")) nd.setAttribute("role", "application");
+        });
+      };
+      apply();
+      if (typeof view.when === "function") {
+        view.when(apply, function() {});
+      }
     }
     
   };
