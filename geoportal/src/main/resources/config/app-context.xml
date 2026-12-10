@@ -17,7 +17,7 @@
   <beans:import resource="app-dcat3.xml" />
   
   <beans:bean id="geoportalContext" class="com.esri.geoportal.context.GeoportalContext">
-    <beans:property name="version" value="4.1.0" />   
+    <beans:property name="version" value="4.2.0" />  
     <beans:property name="elasticContext" ref="elasticContext" />   
     <beans:property name="supportsApprovalStatus" value="false" />
     <beans:property name="defaultApprovalStatus" value="" /> <!-- optional - approved|reviewed|disapproved|incomplete|posted|draft -->
@@ -37,36 +37,33 @@
   -->
   <beans:bean id="elasticContext" class="com.esri.geoportal.lib.elastic.ElasticContextHttp">
     <beans:property name="clusterName" value="elasticsearch" />
-    <beans:property name="indexName" value="${gpt_indexName:metadata}" />
-    <beans:property name="collectionIndexName" value="${gpt_collectionIndexName:collections}" />
+    <beans:property name="indexName" value="${gpt_indexName:dev_metadata}" />
+    <beans:property name="collectionIndexName" value="${gpt_collectionIndexName:dev_collections}" />
     <beans:property name="indexNameIsAlias" value="true" />
     <beans:property name="autoCreateIndex" value="true" />
     <beans:property name="autoCreateCollectionIndex" value="true" />		
     <beans:property name="allowFileId" value="false" />
     <beans:property name="mappingsFile7" value="${gpt_mappingsFile:config/elastic-mappings-7.json}" />
-    <beans:property name="httpPort" value="9200" />		
+    <beans:property name="httpPort" value="443" />		
     <beans:property name="transportPort" value="9300" />  
     <beans:property name="proxyBufferSize" value="8192" />		
           	
-    <!-- Uncomment and complete the following if you want to use secured index -->
-    <beans:property name="useHttps" value="false" />
+      <!-- Uncomment and complete the following if you want to use secured index -->
+    <beans:property name="useHttps" value="true" />
     <beans:property name="encryptPassword" value="false" />
 
-    <!-- If encryptPassword =true, Uncomment below and configure the keys 
-    <beans:property name="base64Key" value="${gpt_base64Key}" />
-    <beans:property name="base64Iv" value="${gpt_base64Iv}" /> -->
-    
-   
-    <beans:property name="username" value="" />
-    <beans:property name="password" value="" />
+    <!-- If encryptPassword =true, Uncomment below and configure the keys
+    <beans:property name="base64Key" value="" />
+    <beans:property name="base64Iv" value="" />  -->
+	<beans:property name="username" value="${gpt_opensearch3_username:}" />
+	<beans:property name="password" value="${gpt_opensearch3_password:}" />
     
     <beans:property name="engineType" value="${gpt_engineType:opensearch}"/> <!-- null | opensearch | elasticsearch -->		
     <beans:property name="awsOpenSearchType" value="${gpt_awsOpenSearchType:}"/> <!-- null for all other types of Opensearch | serverless | managed -->
     <!--If awsOpenSearchType = serverless, uncomment and configure awsALBEndpoint (AWS ALB)
-		https://github.com/Esri/geoportal-server-catalog/tree/master/geoportal/doc/aws-serverless -->
-    <!-- 
-    <beans:property name="awsALBEndpoint" value=""/>
-    -->
+		https://github.com/Esri/geoportal-server-catalog/tree/master/geoportal/doc/aws-serverless
+    
+    <beans:property name="awsALBEndpoint" value=""/>  -->
 	
     <beans:property name="nodes">
       <!-- The list of host names within the Elasticsearch cluster, one value element per host -->
@@ -86,7 +83,7 @@
     <beans:property name="stacBboxSize" value="${gpt_stacBboxSize:0.00001}" />    
     <beans:property name="geomWKTField" value="${gpt_geomWKTField:}" />
     <beans:property name="geomCRSField" value="${gpt_geomCRSField:}" />
-    <beans:property name="keepAllExtensions" value="${gpt_keepAllExtensions:true}" />
+    <beans:property name="keepAllExtensions" value="${gpt_keepAllExtensions:true}" /> 
     <!-- 
     <beans:property name="delayResponse" value="1000" />
     <beans:property name="stacUrl" value="" /> 
@@ -133,10 +130,11 @@
         -->
 	<!--
         <beans:value>prefix:stac_property=index_field_suffix</beans:value>
-	-->       
+	-->
         <beans:value>eo:platform=src_harvested_dataset_s</beans:value> 
 		<beans:value>LocationHierarchy=properties.location_hierarchy_cat</beans:value>
-		<beans:value>AcquisitionDate=properties.AcquisitionDate_dt</beans:value>  
+		<beans:value>AcquisitionDate=properties.AcquisitionDate_dt</beans:value>              
+        <beans:value>gsdb:status=sys_approval_status_s</beans:value>		
       </beans:list>
     </beans:property>
   </beans:bean> 
@@ -144,8 +142,8 @@
   <!-- ArcGIS Portal Authentication Service, if Portal Authentication is not used, argisAuthEnabled=false. To enable, set argisAuthEnabled=true and configure appId and authorizeURL -->
   <beans:bean id="arcgisAuthService" class="com.esri.geoportal.base.security.ArcgisAuthService">
   	<beans:property name="argisAuthEnabled" value="${arcgis_auth_enabled:false}"/>
-    <beans:property name="appId" value="${arcgis_appid:6iJ2pLIj9UwcSdfA}"/>
-    <beans:property name="authorizeUrl" value="${arcgis_authorizeUrl:https://www.arcgis.com/sharing/rest/oauth2/authorize}"/>
+    <beans:property name="appId" value="${arcgis_appid:}"/>
+    <beans:property name="authorizeUrl" value="${arcgis_authorizeUrl:}"/>
     <beans:property name="createAccountUrl" value="${arcgis_createAccountUrl:https://www.arcgis.com/home/createaccount.html}"/>
     <beans:property name="expirationMinutes" value="120" />
     <beans:property name="geoportalAdministratorsGroupId" value="" />

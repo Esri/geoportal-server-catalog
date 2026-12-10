@@ -409,6 +409,7 @@ define({
       searchPlaceholder: "Search...",
       collectionTab: "Collection",
       infoTitle: "Collection Info",
+      showInfo: "Show info for {title}",
       viewItems: "View Items",
       zoom: "Zoom",
       exportLabel: "Export",

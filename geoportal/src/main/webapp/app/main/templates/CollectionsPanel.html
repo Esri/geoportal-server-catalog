@@ -37,13 +37,16 @@
           </div>
         </div>
         <div class="search-input-container">
+          <label class="g-sr-only" for="${id}_collectionSearchInput">${i18n.collections.searchPlaceholder}</label>
           <input
             type="text"
+            id="${id}_collectionSearchInput"
             class="search-input"
             placeholder="${i18n.collections.searchPlaceholder}"
+            aria-label="${i18n.collections.searchPlaceholder}"
             data-dojo-attach-point="collectionSearchInput"
           />
-          <div style="position: absolute; top: 3px; left: 12px; width: 20px">
+          <div style="position: absolute; top: 3px; left: 12px; width: 20px" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
               <!--!Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2025 Fonticons, Inc.-->
               <path
@@ -74,7 +77,7 @@
         >
           <div
             class="info-collections-tab"
-            style="flex: 1 1 0; padding: 10px 0; color: #0066ff"
+            style="flex: 1 1 0; padding: 10px 0; color: #1653ad"
           >
             ${i18n.collections.collectionTab}
           </div>
@@ -312,6 +315,12 @@
       font-size: 14px;
     }
 
+    .search-input::placeholder,
+    .editor-input::placeholder {
+      color: #4d4d4d;
+      opacity: 1;
+    }
+
     .search-input-container {
       position: relative;
       margin: 0 0 10px 0;
@@ -329,7 +338,7 @@
     }
 
     .collections-action {
-      color: #0066ff;
+      color: #1653ad;
       margin: 0 15px 0 0;
       cursor: pointer;
       padding: 0;
@@ -343,7 +352,7 @@
     }
 
     .collections-action-delete {
-      color: rgb(219, 38, 38);
+      color: #b00000;
       cursor: pointer;
       padding: 0;
       margin: 0;
@@ -372,7 +381,25 @@
     .item-info-button {
       width: 20px;
       margin-right: 5px;
+      padding: 0;
+      border: none;
+      background: transparent;
       cursor: pointer;
+      line-height: 0;
+    }
+
+    .item-info-button svg {
+      width: 100%;
+      height: auto;
+    }
+
+    .item-info-button:focus-visible {
+      outline: 2px solid #0066ff;
+      outline-offset: 2px;
+    }
+
+    .item-info-button:disabled {
+      cursor: not-allowed;
     }
 
     .info-section {
@@ -409,7 +436,7 @@
     }
 
     .info-actions {
-      color: #0066ff;
+      color: #1653ad;
       cursor: pointer;
       padding: 0;
       font-size: 14px;
@@ -628,12 +655,12 @@
 
     #confirm-modal-secondary {
       background-color: transparent;
-      border: 1px solid rgb(0, 102, 255);
-      color: rgb(0, 102, 255);
+      border: 1px solid #1653ad;
+      color: #1653ad;
     }
 
     #confirm-modal-primary {
-      background-color: rgb(240, 27, 27);
+      background-color: #b00000;
       color: white;
     }
 
@@ -677,8 +704,8 @@
       align-self: flex-end;
       width: 125px;
       border-radius: 5px;
-      border: 1px solid rgb(240, 27, 27);
-      color: rgb(240, 27, 27);
+      border: 1px solid #b00000;
+      color: #b00000;
       background-color: transparent;
       font-size: 14px;
     }
@@ -736,8 +763,8 @@
       align-self: flex-end;
       width: 125px;
       border-radius: 5px;
-      border: 1px solid rgb(240, 27, 27);
-      color: rgb(240, 27, 27);
+      border: 1px solid #b00000;
+      color: #b00000;
       background-color: transparent;
       font-size: 14px;
     }
@@ -747,8 +774,8 @@
       align-self: flex-end;
       width: 125px;
       border-radius: 5px;
-      border: 1px solid rgb(240, 27, 27);
-      color: rgb(240, 27, 27);
+      border: 1px solid #b00000;
+      color: #b00000;
       background-color: transparent;
       font-size: 14px;
     }
@@ -777,8 +804,8 @@
     }
 
     .remove-property-button {
-      border: 1px solid rgb(240, 27, 27);
-      color: rgb(240, 27, 27);
+      border: 1px solid #b00000;
+      color: #b00000;
       background-color: transparent;
       cursor: pointer;
       padding: 6px 8px;
@@ -802,6 +829,9 @@
     }
 
     .loader-content {
+      background-color: rgba(0, 0, 0, 0.8);
+      padding: 16px 24px;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -835,7 +865,7 @@
     }
 
     .required {
-      color: red;
+      color: #b00000;
     }
 
     .truncate-text {
@@ -848,6 +878,18 @@
 
     .hidden {
       display: none;
+    }
+
+    .g-sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .disabled {
