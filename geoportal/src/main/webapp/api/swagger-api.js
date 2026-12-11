@@ -7,7 +7,7 @@ window.onload = function() {
         url: specUrl,
         dom_id: '#swagger-ui',
         deepLinking: true,
-        persistAuthorization: true,
+        persistAuthorization: false,
         displayRequestDuration: true,
         filter: true,
         docExpansion: "none",
