@@ -387,7 +387,6 @@
     prepareSort: {writable:true,value:function(task,targetRequest) {
       var sortables = this.schema.sortables;
       if (!sortables) return;
-      print("sortables ",JSON.stringify(sortables));
       var getField = function(v) {
         v = v.toLowerCase();
         for (var k in sortables) {
@@ -400,45 +399,40 @@
         return null;
       };
 
+      // analyzed (text) fields must be sorted through their keyword subfield
+      var getKeywordField = function(field) {
+        if (field === "title") return "title.keyword";
+        if (/_txt$/.test(field)) return field + ".keyword";
+        return null;
+      };
+
+      // dynamically mapped keyword (_s) fields may be absent from the index
+      var isDynamicKeyword = function(field) {
+        return /_s$/.test(field);
+      };
+
       var sort = [], sortOptions = task.request.getSortOptions();
-      //print("ElasticTarget sortOptions ",JSON.stringify(sortOptions));
       if (Array.isArray(sortOptions)) {
         sortOptions.forEach(function(sortOption){
           var field = getField(sortOption.field);
-          //print("sort field ",field);
           if (typeof field === "string" && field.length > 0) {
             var option = {};
-            if (sortOption.order === "asc") {
-				if(field ==='title')
-				{
-					//print("sort field title asc");
-					option['title.keyword']={"order": "asc", "unmapped_type": "keyword"}
-				}
-				else{
-					//print("sort field not title");
-					option[field] = "asc";
-				}
-					
-              
-            } else if (sortOption.order === "desc") {
-				if(field ==='title')
-				{
-					//print("sort field title desc");
-					option['title.keyword']={"order": "desc", "unmapped_type": "keyword"}
-				}
-				else{
-					//print("sort field not title desc");
-					option[field] = "desc";
-				}				
-              
+            var order = (sortOption.order === "asc" || sortOption.order === "desc") ? sortOption.order : null;
+            var keywordField = getKeywordField(field);
+            if (keywordField) {
+              option[keywordField] = {"order": order || "asc", "unmapped_type": "keyword"};
+            } else if (isDynamicKeyword(field)) {
+              option[field] = {"order": order || "asc", "unmapped_type": "keyword"};
+            } else if (order) {
+              option[field] = order;
             } else {
               option = field;
             }
-            sort = option;
+            sort.push(option);
           }
         });
       }
-      if (sort) {
+      if (sort.length > 0) {
         targetRequest.searchCriteria["sort"] = sort;
         //console.log("final sort ", JSON.stringify(targetRequest.searchCriteria["sort"]));
       }
