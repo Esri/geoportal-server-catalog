@@ -2,10 +2,10 @@
   <div class="form-group" data-dojo-attach-point="itemTitleNode"></div>
   <div class="form-group form-group-sm">
     <div>
-      <label class="control-label"
+      <label class="control-label" id="${id}_accessLabel"
         >${i18n.content.setAccess.access}</label>
     </div>
-    <div>
+    <div role="radiogroup" aria-labelledby="${id}_accessLabel">
 		  <div>
 		    <label class="radio-inline">
 		      <input type="radio" name="${id}_radio" data-dojo-attach-point="publicNode">

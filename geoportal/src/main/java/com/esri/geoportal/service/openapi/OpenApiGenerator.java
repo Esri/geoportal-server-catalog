@@ -216,6 +216,8 @@ public class OpenApiGenerator {
       }
     }
 
+    applyAnonymousAccess();
+
     // write tags
     ArrayNode tagArray = nf.arrayNode();
     tags.values().forEach(tagArray::add);

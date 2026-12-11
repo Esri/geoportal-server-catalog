@@ -22,11 +22,12 @@ define(["dojo/_base/declare",
         "dijit/_WidgetsInTemplateMixin",
         "dojo/text!./templates/PreviewPane.html",
         "dojo/i18n!app/nls/resources",
+        "app/etc/util",
         "esri4/Map",
         "esri4/views/MapView"
       ], 
 function(declare, lang, domConstruct, on, PreviewUtil, 
-         _WidgetBase, _TemplatedMixin, _WidgetsInTemplateMixin, template, i18n,
+         _WidgetBase, _TemplatedMixin, _WidgetsInTemplateMixin, template, i18n, util,
          Map,MapView
          ) {
 
@@ -59,6 +60,7 @@ function(declare, lang, domConstruct, on, PreviewUtil,
         	  zoom: mapProps.zoom      	  
         	});
         
+        util.setMapViewAccessibleName(this.view, i18n.searchMap.previewMap);
         this.view.ui.remove("attribution");   
         
         this.view.when(lang.hitch(this,function() {    	

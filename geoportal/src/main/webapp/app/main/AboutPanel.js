@@ -14,16 +14,26 @@
  */
 define(["dojo/_base/declare",
         "dojo/_base/lang",
+        "dojo/request",
         "app/common/Templated",
         "dojo/text!./templates/AboutPanel.html",
         "dojo/i18n!../nls/resources",
 
         ], 
-function(declare, lang, Templated, template, i18n) {
+function(declare, lang, request, Templated, template, i18n) {
 
   var oThisClass = declare([Templated], {
     i18n: i18n,
     templateString: template,
+
+    postCreate: function() {
+      this.inherited(arguments);
+      request.get("rest/geoportal", {handleAs: "json"}).then(lang.hitch(this, function(info) {
+        this.versionNode.textContent = "Version " + info.version;
+      }), function(error) {
+        console.error("Unable to load the Geoportal version.", error);
+      });
+    },
 
   });
 

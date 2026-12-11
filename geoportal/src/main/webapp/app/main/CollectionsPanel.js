@@ -38,7 +38,8 @@ define([
   "esri4/layers/GeoJSONLayer",
   "app/main/ItemListPanel",
   "app/main/ConfirmModal",
-  "app/main/StatusModal"
+  "app/main/StatusModal",
+  "app/etc/util"
 ], function (
   declare,
   lang,
@@ -63,7 +64,8 @@ define([
   AppClient,appTopics,GeoJSONLayer,
   ItemListPanel,
   ConfirmModal,
-  StatusModal
+  StatusModal,
+  util
 ) {
   var oThisClass = declare([Templated], {
     i18n: i18n,
@@ -552,19 +554,26 @@ define([
       console.log("rendering collection list: ", collections);
 
       const collectionHTML = collections.map((collection) => {
+        const infoLabel = this.escapeHtml(
+          lang.replace(this.i18n.collections.showInfo || "Show info for {title}", {
+            title: collection.properties.title || collection.properties.id || ""
+          })
+        );
         return `
           <div class="list-item">
-            <span class="list-item-title truncate-text"
+            <label class="list-item-title truncate-text"
               ><input
                 class="list-item-checkbox"
                 type="checkbox"
                 data-id="${collection.properties.id}"
                 data-title="${collection.properties.title}"
-              />${collection.properties.title}</span
+              />${collection.properties.title}</label
             >
 
-            <div class="item-info-button" data-id="${collection.properties.id}">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <button type="button" class="item-info-button" data-id="${collection.properties.id}"
+              aria-label="${this.escapeHtml(lang.replace(this.i18n.collections.showInfo || "Show info for {title}", { title: collection.properties.title || collection.properties.id }))}"
+              title="${this.escapeHtml(lang.replace(this.i18n.collections.showInfo || "Show info for {title}", { title: collection.properties.title || collection.properties.id }))}">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path
                   d="M17 16h-5.525a5.95 5.95 0 0 0-.172-1H17zm2-7h-9v1h9zm0 3h-9v.544q.193.22.364.456H19zm3 8H11.818l-.913-.913c.014-.028.023-.059.037-.087H21V7h-4V3H8v8.053a5.945 5.945 0 0 0-1-.356V2h11.4L22 5.6zM21 5.69L18.31 3H18v3h3zM8.926 19.23l3.085 3.084a.476.476 0 0 1 0 .674l-.017.017a.476.476 0 0 1-.673 0L8.237 19.92A4.383 4.383 0 1 1 9.9 16.5a4.358 4.358 0 0 1-.974 2.73zM5.5 19.9a3.4 3.4 0 1 0-3.4-3.4 3.404 3.404 0 0 0 3.4 3.4z"
                 />
@@ -620,6 +629,8 @@ define([
           cbox.disabled = isDeleting;
           if (isDeleting) cbox.checked = false;
         }
+        const infoBtn = item.querySelector(".item-info-button");
+        if (infoBtn) infoBtn.disabled = isDeleting;
         item.style.opacity = isDeleting ? "0.5" : "";
         item.style.pointerEvents = isDeleting ? "none" : "";
       });
@@ -2823,6 +2834,7 @@ define([
         center: mapProps.center,
         zoom: mapProps.zoom,
       });
+      util.setMapViewAccessibleName(view, this.i18n.searchMap.collectionsMap);
 	  
       if (typeof v === "string" && v.length > 0) {
         v = util.checkMixedContent(v);
