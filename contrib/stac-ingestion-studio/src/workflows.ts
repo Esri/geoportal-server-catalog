@@ -8,7 +8,8 @@ import { SourceConnection, StorageKeyRequired, type ProductInventory, type Produ
 import { isGeneratedThumbnail } from "./formats.ts";
 import { studioSession } from "./studio-identity.ts";
 import { registeredSources, registrationAccount } from "./source-registry.ts";
-import { crawlStaticStacCatalog, type StaticStacCrawl } from "./stac-catalog-client.ts";
+import { backgroundJobs, dismissJob, progressText, type BackgroundJob } from "./jobs.ts";
+import { catalogResult, readStaticStacCatalog, type StaticStacCrawl } from "./stac-catalog-client.ts";
 import { importItems, isObject, MAX_COLLECTION_ITEMS, type Draft } from "./domain.ts";
 import {
   WORKSPACE_KEY, MAX_CLOUD_INVENTORY, assetUrl, inventoryState, parseWorkspace,
@@ -1127,6 +1128,18 @@ export function setupWorkflows(editor: Editor) {
     crawl.truncated ? ` ${crawl.truncationReason || "The crawl stopped early due to its size limits."}` : "";
   const stacReport = (lead: string, crawl: StaticStacCrawl) =>
     `${lead} from ${crawl.documentsFetched} catalog document(s).${stacTruncation(crawl)} Assets stay hosted by the original catalog; nothing was copied.`;
+  const hostName = (url: string) => { try { return new URL(url).hostname; } catch { return labels.stac; } };
+  // A catalog is read as server-side work. A small one is back within the wait; a large one carries on in the background,
+  // reports to the Log, and is reviewed from there once it finishes.
+  async function readCatalog(url: string, name: string): Promise<StaticStacCrawl | null> {
+    if (backgroundJobs().some(job => job.kind === "harvest" && job.state === "running" && job.meta.url === url))
+      throw new Error("That catalog is already being read in the background. Progress is in the Log.");
+    const read = await readStaticStacCatalog(url, { name,
+      onProgress: job => notify(`Reading the catalog… ${progressText(job.progress)}`.trimEnd(), false, false, false) });
+    if ("crawl" in read) return read.crawl;
+    notify("Still reading in the background. Follow progress in the Log; you can close Studio and come back.");
+    return null;
+  }
   button("stac-source-discover").addEventListener("click", async () => {
     if (busy) return;
     const version = identityVersion;
@@ -1137,68 +1150,110 @@ export function setupWorkflows(editor: Editor) {
       if (!url) throw new Error("Enter a public STAC catalog or API URL.");
       const known = sources.find(item => item.kind === "stac" && item.location === url);
       if (known) throw new Error(`This catalog is already your source "${known.name}". Choose Use source, then Read catalog again.`);
-      const name = text("stac-source-name").value.trim()
-        || (() => { try { return new URL(url).hostname; } catch { return labels.stac; } })();
+      const name = text("stac-source-name").value.trim() || hostName(url);
       if (sources.some(item => item.name.toLowerCase() === name.toLowerCase()))
         throw new Error("A source with that name already exists. Use a distinct name.");
-      notify("Crawling the catalog. Large catalogs may take a moment…");
-      const crawl = await crawlStaticStacCatalog(url);
-      if (identityVersion !== version) return;
-      if (!crawl.items.length) throw new Error("No STAC items were found at that URL.");
-      stacCapacity(crawl.items.length);
-      const source: Source = { id: crypto.randomUUID(), name, kind: "stac", location: url, assetBase: "", inventory: [] };
-      validateSource(source);
-      const drafts = stacDrafts(source, crawl.items);
-      const target = await editor.chooseReview(drafts.length);
-      if (!target || identityVersion !== version) { node("workspace-message").hidden = true; return; }
-      let accountNote = "";
-      try {
-        const registration = (await registeredSources("upsert", source)).find(entry => entry.kind === "stac" && entry.location === url);
-        if (!registration) throw new Error("The registered source could not be verified.");
-        source.registeredAccount = registration.registeredAccount; source.registeredId = registration.id;
-      } catch (error) {
-        accountNote = ` The catalog could not be saved to your account (${errorText(error)}) and stays in this browser only. Use Refresh registered sources to retry.`;
-      }
-      if (identityVersion !== version) return;
-      sources.push(source); selected = source.id;
-      for (const id of ["stac-source-url", "stac-source-name"]) text(id).value = "";
-      persistSourceRegistrations();
-      navigate("stac", false);
-      const report = `${stacReport(`${drafts.length} item(s) discovered`, crawl)}${accountNote}`;
-      logActivity(crawl.truncated || accountNote ? "warning" : "success", "Sources", `${name}: ${report}`);
-      editor.accept(drafts, target, report, crawl.truncated);
-      renderSources();
-      node("workspace-message").hidden = true; markDirty();
+      notify("Reading the catalog. A large one carries on in the background.");
+      const crawl = await readCatalog(url, name);
+      if (!crawl || identityVersion !== version) return;
+      await receiveNewCatalog(url, name, crawl, version);
     } catch (error) { notify(errorText(error), true); }
     finally { setBusy(false); }
   });
+  // These checks are repeated because a read that carried on in the background may finish after the earlier ones went stale.
+  async function receiveNewCatalog(url: string, name: string, crawl: StaticStacCrawl, version: number): Promise<boolean> {
+    if (sources.length >= 20) throw new Error("This workspace supports up to 20 sources.");
+    if (sources.some(item => item.name.toLowerCase() === name.toLowerCase()))
+      throw new Error("A source with that name already exists. Use a distinct name.");
+    if (!crawl.items.length) throw new Error("No STAC items were found at that URL.");
+    stacCapacity(crawl.items.length);
+    const source: Source = { id: crypto.randomUUID(), name, kind: "stac", location: url, assetBase: "", inventory: [] };
+    validateSource(source);
+    const drafts = stacDrafts(source, crawl.items);
+    const target = await editor.chooseReview(drafts.length);
+    if (!target || identityVersion !== version) { node("workspace-message").hidden = true; return false; }
+    let accountNote = "";
+    try {
+      const registration = (await registeredSources("upsert", source)).find(entry => entry.kind === "stac" && entry.location === url);
+      if (!registration) throw new Error("The registered source could not be verified.");
+      source.registeredAccount = registration.registeredAccount; source.registeredId = registration.id;
+    } catch (error) {
+      accountNote = ` The catalog could not be saved to your account (${errorText(error)}) and stays in this browser only. Use Refresh registered sources to retry.`;
+    }
+    if (identityVersion !== version) return false;
+    sources.push(source); selected = source.id;
+    if (text("stac-source-url").value.trim() === url) for (const id of ["stac-source-url", "stac-source-name"]) text(id).value = "";
+    persistSourceRegistrations();
+    navigate("stac", false);
+    const report = `${stacReport(`${drafts.length} item(s) discovered`, crawl)}${accountNote}`;
+    logActivity(crawl.truncated || accountNote ? "warning" : "success", "Sources", `${name}: ${report}`);
+    editor.accept(drafts, target, report, crawl.truncated);
+    renderSources();
+    node("workspace-message").hidden = true; markDirty();
+    return true;
+  }
   button("stac-read-again").addEventListener("click", async () => {
     const source = active();
     if (busy || source?.kind !== "stac") return;
     const version = identityVersion;
     setBusy(true);
     try {
-      notify("Reading the catalog again. Large catalogs may take a moment…");
-      const crawl = await crawlStaticStacCatalog(source.location);
-      if (identityVersion !== version || active() !== source) return;
-      if (!crawl.items.length) throw new Error("No STAC items were found at that URL.");
-      const inReview = new Set(draftsFrom(source).map(draft => typeof draft.original?.id === "string" ? draft.original.id : draft.id));
-      const fresh = crawl.items.filter(item => !inReview.has(String(item.id)));
-      stacCapacity(crawl.items.length);
-      const addNote = !fresh.length ? `All ${crawl.items.length} catalog items are already in review.`
-        : fresh.length < crawl.items.length ? `Adding keeps edited items and adds only ${fresh.length} missing from this catalog.` : "";
-      const target = await editor.chooseReview(crawl.items.length, { addCount: fresh.length, addNote });
-      if (!target || identityVersion !== version || active() !== source) { node("workspace-message").hidden = true; return; }
-      const drafts = stacDrafts(source, target === "new" ? crawl.items : fresh);
-      navigate("stac", false);
-      const report = stacReport(target === "add" ? `${drafts.length} new item(s) added (${crawl.items.length - fresh.length} already in review stayed unchanged)`
-        : `${drafts.length} item(s) read`, crawl);
-      logActivity(crawl.truncated ? "warning" : "success", "Sources", `${source.name}: ${report}`);
-      editor.accept(drafts, target, report, crawl.truncated);
-      renderSources();
-      node("workspace-message").hidden = true; markDirty();
+      notify("Reading the catalog again. A large one carries on in the background.");
+      const crawl = await readCatalog(source.location, source.name);
+      if (!crawl || identityVersion !== version || active() !== source) return;
+      await receiveKnownCatalog(source, crawl, version);
     } catch (error) { notify(errorText(error), true); }
     finally { setBusy(false); }
+  });
+  async function receiveKnownCatalog(source: Source, crawl: StaticStacCrawl, version: number): Promise<boolean> {
+    if (!crawl.items.length) throw new Error("No STAC items were found at that URL.");
+    const inReview = new Set(draftsFrom(source).map(draft => typeof draft.original?.id === "string" ? draft.original.id : draft.id));
+    const fresh = crawl.items.filter(item => !inReview.has(String(item.id)));
+    stacCapacity(crawl.items.length);
+    const addNote = !fresh.length ? `All ${crawl.items.length} catalog items are already in review.`
+      : fresh.length < crawl.items.length ? `Adding keeps edited items and adds only ${fresh.length} missing from this catalog.` : "";
+    const target = await editor.chooseReview(crawl.items.length, { addCount: fresh.length, addNote });
+    if (!target || identityVersion !== version || active() !== source) { node("workspace-message").hidden = true; return false; }
+    const drafts = stacDrafts(source, target === "new" ? crawl.items : fresh);
+    navigate("stac", false);
+    const report = stacReport(target === "add" ? `${drafts.length} new item(s) added (${crawl.items.length - fresh.length} already in review stayed unchanged)`
+      : `${drafts.length} item(s) read`, crawl);
+    logActivity(crawl.truncated ? "warning" : "success", "Sources", `${source.name}: ${report}`);
+    editor.accept(drafts, target, report, crawl.truncated);
+    renderSources();
+    node("workspace-message").hidden = true; markDirty();
+    return true;
+  }
+  // "Review results" in the Log: the read already finished, so this only fetches what it found and feeds the usual review.
+  document.addEventListener("studioReviewHarvest", event => {
+    const id = event instanceof CustomEvent && isObject(event.detail) ? event.detail.id : undefined;
+    const job = backgroundJobs().find(entry => entry.id === id && entry.kind === "harvest" && entry.state === "completed" && entry.hasResult);
+    const url = typeof job?.meta.url === "string" ? job.meta.url : "";
+    if (!job || !url) return;
+    if (busy) { notify("Studio is busy with another step. Choose Review results again when it finishes.", true, false, false); return; }
+    void (async () => {
+      const version = identityVersion;
+      setBusy(true);
+      try {
+        const crawl = await catalogResult(job.id);
+        if (identityVersion !== version) return;
+        const known = sources.find(item => item.kind === "stac" && item.location === url);
+        const base = typeof job.meta.name === "string" && job.meta.name ? job.meta.name : hostName(url);
+        let name = base;
+        // Another source may have taken this name while the read was running; there is no form to change it here.
+        for (let copy = 2; !known && sources.some(item => item.name.toLowerCase() === name.toLowerCase()); copy++) name = `${base} (${copy})`;
+        if (known) selected = known.id;
+        const accepted = known ? await receiveKnownCatalog(known, crawl, version) : await receiveNewCatalog(url, name, crawl, version);
+        if (accepted) await dismissJob(job.id).catch(() => undefined);
+      } catch (error) { notify(errorText(error), true); }
+      finally { setBusy(false); }
+    })();
+  });
+  document.addEventListener("studioJobFinished", event => {
+    const job = event instanceof CustomEvent ? event.detail as BackgroundJob : null;
+    if (job?.kind !== "harvest" || job.state === "cancelled") return;
+    if (job.state === "completed") notify(`${job.title}: ${job.outcome ?? "Finished."}${job.hasResult ? " Open the menu, then Log, to review the items." : ""}`, false, true, false);
+    else notify(`${job.title}: ${job.outcome ?? "Did not finish."}`, true, false, false);
   });
   button("stac-open-review").addEventListener("click", () => { if (!busy) navigate("stac"); });
   button("keep-updated").addEventListener("click", () => {
@@ -1458,7 +1513,7 @@ export function setupWorkflows(editor: Editor) {
       }
       sources = retained;
       if (!sources.some(source => source.id === selected)) selected = sources[0]?.id || "";
-      node("source-registry-status").textContent = `${registered.length} source${registered.length === 1 ? "" : "s"} saved to your account.`;
+      node("source-registry-status").textContent = `${registered.length} source${registered.length === 1 ? "" : "s"} saved to your account. Studio administrators can see their names and locations, never your keys.`;
       persistSourceRegistrations();
     } catch (error) {
       node("source-registry-status").textContent = "Registered sources could not be loaded or saved. Local sources and drafts are kept; try Refresh.";

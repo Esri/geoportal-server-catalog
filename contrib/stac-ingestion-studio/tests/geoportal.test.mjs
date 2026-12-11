@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGeoportalBackend, loadGeoportalConfig, mapLayerLinks, preparePublication, validateGeoportalConfig } from "../server/geoportal.mjs";
@@ -11,6 +11,11 @@ import { createSources, validateSourceConfig } from "../server/sources.mjs";
 import { isoMetadata, xmlText } from "../src/iso-metadata.ts";
 import { AuthenticationError } from "../server/geoportal-auth.mjs";
 import { createAutomationApi } from "../server/automation-api.mjs";
+import { destinationRequests } from "../server/destination-requests.mjs";
+import { vaultDocument } from "../server/document-store.mjs";
+import { vaultReceipts } from "../server/receipt-store.mjs";
+import { createMemoryEngine, createVault } from "../server/vault.mjs";
+import { createJobs } from "../server/jobs.mjs";
 
 const config = validateGeoportalConfig({ publicOrigin: "https://studio.example.test", target: "https://geoportal.example.test/geoportal" });
 
@@ -206,6 +211,14 @@ async function fixture(t, options = {}) {
     settings.authenticationFile = settings.destinationFile + ".authentication.json";
     settings.trustedTargetIds = settings.targets.map(target => target.id);
   }
+  // Vault mode: saved destinations, sign-in settings, requests and receipts live in the encrypted vault instead of files.
+  const receipts = options.vault ? vaultReceipts(options.vault) : undefined;
+  if (options.vault) {
+    settings.destinationStore = vaultDocument(options.vault, "geoportal", "destinations");
+    settings.authenticationStore = vaultDocument(options.vault, "geoportal", "authentication");
+    settings.requestsStore = vaultDocument(options.vault, "geoportal", "requests");
+    settings.trustedTargetIds = settings.targets.map(target => target.id);
+  }
   const writes = [], calls = [];
   const destinations = new Map(settings.targets.map(target => [target.id, { collections: new Map(), items: new Map() }]));
   const { collections, items } = destinations.get(settings.defaultTarget);
@@ -227,6 +240,8 @@ async function fixture(t, options = {}) {
     assert.equal(init.redirect, "error");
     assert.equal(init.headers.Accept, target.endsWith("/xml") ? "application/xml" : target.endsWith("/html") ? "text/html" : "application/geo+json, application/json");
     const url = new URL(target), path = url.pathname.slice(new URL(destination.target).pathname.length);
+    const early = await options.onRequest?.(init.method || "GET", path);
+    if (early) return early;
     if (path === "/rest/geoportal") {
       if (init.headers.Authorization !== "Basic " + Buffer.from("fixture-user:fixture-password").toString("base64")) return json({}, 401);
       await options.beforeIdentity?.();
@@ -252,6 +267,16 @@ async function fixture(t, options = {}) {
       writes.push({ path, method: "PUT", destination: destination.id });
       items.set(feature.id, { ...previous, ...feature, sys_xml_clob: xml.replace(/\?>\s*</, ' standalone="no"?><').replaceAll("&quot;", '"') });
       return json({ id: feature.id, status: "updated" });
+    }
+    if (init.method === "PUT" && path === "/stac/collections") {
+      const payload = JSON.parse(init.body);
+      writes.push({ path, method: "PUT", payload, destination: destination.id });
+      await options.beforeCollectionUpdate?.();
+      if (options.denyCollectionUpdate) return json({}, options.denyCollectionUpdate === true ? 403 : options.denyCollectionUpdate);
+      if (!options.dropCollectionUpdate) collections.set(payload.id, payload);
+      if (options.nonJsonCollectionUpdate)
+        return new Response("<html>fixture server error</html>", { status: 500, headers: { "Content-Type": "text/html" } });
+      return json({ code: "200", message: "Stac Collection has been updated successfully." });
     }
     if (init.method === "POST") {
       const payload = JSON.parse(init.body);
@@ -303,6 +328,14 @@ async function fixture(t, options = {}) {
       return json(item ? { found: true, _source: options.mismatch ? { ...item, bbox: [0, 0, 1, 1] }
         : options.dropProperty ? { ...item, properties: Object.fromEntries(Object.entries(item.properties).filter(([key]) => key !== options.dropProperty)) } : item } : { found: false });
     }
+    if (path.startsWith("/stac/allCollections/")) {
+      if (options.rawCollection === "redirect") throw new TypeError("Geoportal redirected to its sign-in page");
+      if (options.rawCollection === "denied") return json({}, 403);
+      const stored = collections.get(path.split("/").at(-1));
+      if (stored && options.rawCollectionText)
+        return new Response(options.rawCollectionText(stored), { headers: { "Content-Type": "application/json" } });
+      return stored ? json(options.rawRecord ? options.rawRecord(stored) : stored) : json({}, 404);
+    }
     if (path.startsWith("/stac/collections/")) return collections.has(path.split("/").at(-1))
       ? json(collections.get(path.split("/").at(-1))) : json({}, 404);
     if (path === "/stac/search") {
@@ -335,10 +368,10 @@ async function fixture(t, options = {}) {
       options.levels?.push(level);
       if (level === true && options.studioOwner === false) reject(403, "Studio owner required.");
       if (level === "admin" && options.studioOwner === false && !options.studioAdmin) reject(403, "Studio administrator required.");
-      return { csrf: "owner-csrf" };
+      return { csrf: "owner-csrf", username: (options.studioAccount || "org:operator").split(":").at(-1) };
     }
   };
-  let backend = createGeoportalBackend(options.disabled ? null : settings, { fetch: remote, readReceipt, directory, studioIdentity, imageryLinks: options.imageryLinks, now: () => time, delay: async () => {}, sources: options.sources, thumbnails: options.thumbnails, automation: options.automation });
+  let backend = createGeoportalBackend(options.disabled ? null : settings, { fetch: remote, readReceipt, directory, receipts, studioIdentity, imageryLinks: options.imageryLinks, now: () => time, delay: async () => {}, sources: options.sources, thumbnails: options.thumbnails, automation: options.automation, jobs: options.jobs });
   const server = createServer((req, res) => {
     const account = options.studioAccount || (options.api ? "fixture-org:fixture-user" : "");
     if (account) req.studioAccount = { key: account, username: account.split(":").at(-1) };
@@ -383,7 +416,8 @@ async function fixture(t, options = {}) {
     return result.value;
   }
   async function wait(id, targetId) {
-    for (let attempt = 0; attempt < (options.waitAttempts || 100); attempt++) {
+    // A generous attempt budget: it only detects a hung job, and returns the moment the job finishes.
+    for (let attempt = 0; attempt < (options.waitAttempts || 2000); attempt++) {
       const result = await call(`${targetId ? targetId + "/" : ""}job?id=${id}`);
       assert.equal(result.status, 200);
       if (result.value.state !== "running") return result.value;
@@ -406,7 +440,7 @@ async function fixture(t, options = {}) {
     automaticReconcile: (...args) => backend.automaticReconcile(...args),
     advance: milliseconds => { time += milliseconds; },
     resume: () => paused?.(),
-    restart: () => { backend.close(); backend = createGeoportalBackend(settings, { fetch: remote, directory, now: () => time, delay: async () => {} }); }
+    restart: () => { backend.close(); backend = createGeoportalBackend(settings, { fetch: remote, directory, receipts, now: () => time, delay: async () => {} }); }
   };
 }
 test("confirmed future imports assign only newly created unowned items using durable intent and exact account identity", async t => {
@@ -646,7 +680,7 @@ test("ArcGIS Studio owners save durable destinations without Geoportal sign-in o
   assert.equal(f.assetOrigins().includes("https://new.example.test"), true);
   const saved = JSON.parse(await readFile(f.settings.destinationFile, "utf8"));
   assert.equal(saved.length, 1);
-  assert.deepEqual(Object.keys(saved[0]).sort(), ["authentication", "id", "label", "target"]);
+  assert.deepEqual(Object.keys(saved[0]).sort(), ["addedAt", "addedBy", "authentication", "id", "label", "target"]);
   const publicConfig = (await f.call("config")).value;
   assert.equal(publicConfig.defaultTarget, "default");
   assert.equal(publicConfig.targets.length, 2);
@@ -654,11 +688,51 @@ test("ArcGIS Studio owners save durable destinations without Geoportal sign-in o
   const file = join(f.directory, "geoportal.json");
   await writeFile(file, JSON.stringify(config));
   const restored = await loadGeoportalConfig({ STUDIO_GEOPORTAL_CONFIG: file, STUDIO_GEOPORTAL_DESTINATIONS: f.settings.destinationFile });
-  assert.deepEqual(restored.targets, publicConfig.targets);
+  assert.deepEqual(restored.targets, publicConfig.targets.map(({ configured, ...target }) => target));
   assert.deepEqual(restored.trustedTargetIds, ["default"]);
   const customLogin = await f.login(result.value.added);
   assert.equal(customLogin.value.canManageDestinations, false, "A custom server cannot grant Studio configuration authority");
   assert.equal((await f.call(`${result.value.added}/destinations`, { label: "Untrusted admin", target: "https://bad.example.test/geoportal", confirm: true })).status, 403);
+});
+test("saved destinations record which Studio account added them and when; deployment-configured ones are marked as such", async t => {
+  const f = await fixture(t, { manageDestinations: true, studioOwner: false, studioAdmin: true, studioAccount: "org:delegate" });
+  f.ownerSignIn();
+  f.advance(86400000);
+  const result = await f.ownerCall("destinations", { label: "Team catalog", target: "https://team.example.test/geoportal", confirm: true,
+    addedBy: "someone-else", addedAt: "2001-01-01T00:00:00.000Z" });
+  assert.equal(result.status, 201);
+  const id = result.value.added;
+  const [saved] = JSON.parse(await readFile(f.settings.destinationFile, "utf8"));
+  assert.equal(saved.addedBy, "delegate", "the signed-in Studio account is recorded, whatever the request claims");
+  assert.ok(Math.abs(Date.parse(saved.addedAt) - (Date.now() + 86400000)) < 10000, "the backend's own clock stamps the record");
+  const listed = async () => (await f.call("config")).value.targets.map(({ id, configured, addedBy, addedAt }) => ({ id, configured: configured === true, addedBy, addedAt }));
+  assert.deepEqual(await listed(), [{ id: "default", configured: true, addedBy: undefined, addedAt: undefined },
+    { id, configured: false, addedBy: "delegate", addedAt: saved.addedAt }]);
+  assert.equal((await f.ownerCall("authentication", { id, label: "Renamed", confirm: true, authentication: { method: "basic" } })).status, 200);
+  assert.deepEqual((await listed())[1], { id, configured: false, addedBy: "delegate", addedAt: saved.addedAt },
+    "renaming a destination keeps its provenance");
+  const file = join(f.directory, "geoportal.json");
+  await writeFile(file, JSON.stringify(config));
+  const restored = await loadGeoportalConfig({ STUDIO_GEOPORTAL_CONFIG: file, STUDIO_GEOPORTAL_DESTINATIONS: f.settings.destinationFile });
+  assert.deepEqual([restored.targets[1].addedBy, restored.targets[1].addedAt], ["delegate", saved.addedAt]);
+});
+test("destinations saved before ownership was recorded still load, and malformed ownership records are refused", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "studio-provenance-"));
+  t.after(() => rm(directory, { recursive: true }));
+  const destinations = join(directory, "destinations.json");
+  const env = { STUDIO_PUBLIC_ORIGIN: config.publicOrigin, STUDIO_GEOPORTAL_DESTINATIONS: destinations };
+  const older = { id: "saved-0001", label: "Older", target: "https://older.example.test/geoportal", authentication: { method: "basic" } };
+  await writeFile(destinations, JSON.stringify([older]));
+  const [loaded] = (await loadGeoportalConfig(env)).targets;
+  assert.deepEqual([loaded.addedBy, loaded.addedAt], [undefined, undefined]);
+  const recorded = { addedBy: "jane", addedAt: "2026-12-10T08:00:00.000Z" };
+  await writeFile(destinations, JSON.stringify([{ ...older, ...recorded }]));
+  assert.deepEqual((await loadGeoportalConfig(env)).targets[0].addedBy, "jane");
+  for (const bad of [{ addedBy: 5 }, { addedBy: "" }, { addedBy: "x".repeat(201) }, { addedBy: "line\nbreak" },
+    { addedAt: "yesterday" }, { addedAt: 1765353600000 }, { addedAt: "2026-12-10" }]) {
+    await writeFile(destinations, JSON.stringify([{ ...older, ...recorded, ...bad }]));
+    await assert.rejects(loadGeoportalConfig(env), /who added/i, JSON.stringify(bad));
+  }
 });
 test("destination saves require Studio ownership, same origin, CSRF, explicit consent and valid unique URLs", async t => {
   const options = { manageDestinations: true, admin: false };
@@ -807,6 +881,146 @@ test("destination persistence failures do not activate an unsaved destination", 
   assert.equal(f.assetOrigins().includes("https://unsaved.example.test"), false);
   assert.equal((await readdir(f.directory)).some(file => file.endsWith(".tmp")), false);
 });
+test("vault-backed destinations, sign-in settings and connection requests are sealed, survive a restart and create no files", async t => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const f = await fixture(t, { vault, studioOwner: false, studioAdmin: true, studioAccount: "org:delegate" });
+  f.ownerSignIn();
+  const proposal = { label: "Team catalog", target: "https://team.example.test/geoportal" };
+  assert.equal((await f.ownerCall("request", proposal)).status, 201);
+  const added = await f.ownerCall("destinations", { ...proposal, confirm: true });
+  assert.equal(added.status, 201);
+  assert.equal((await f.ownerCall("authentication", { id: added.value.added, label: "Renamed catalog", confirm: true,
+    authentication: { method: "basic" } })).status, 200);
+  for (const key of ["destinations", "authentication", "requests"]) {
+    const sealed = await engine.get("geoportal", key);
+    assert.match(sealed, /^v1\./, key);
+    assert.ok(!sealed.includes("team.example.test") && !sealed.includes("Renamed catalog") && !sealed.includes("delegate"), key);
+  }
+  assert.deepEqual(await readdir(f.directory), [], "no destination, override or request file is written");
+  assert.equal((await f.ownerCall("requests", {})).value.requests.length, 1);
+  assert.equal((await destinationRequests(vaultDocument(vault, "geoportal", "requests")).list()).length, 1, "requests survive a restart");
+  const file = join(f.directory, "geoportal.json");
+  await writeFile(file, JSON.stringify(config));
+  const restored = await loadGeoportalConfig({ STUDIO_GEOPORTAL_CONFIG: file }, { vault });
+  assert.equal(restored.destinationFile, undefined);
+  assert.deepEqual(restored.targets.map(target => target.label), ["Geoportal", "Renamed catalog"]);
+  assert.equal(restored.targets[1].addedBy, "delegate");
+  assert.deepEqual(restored.trustedTargetIds, ["default"]);
+  await vault.put("geoportal", "destinations", {});
+  await assert.rejects(loadGeoportalConfig({ STUDIO_GEOPORTAL_CONFIG: file }, { vault }), /must be an array/);
+});
+
+test("a failed vault write reports an error without activating the destination, then recovers", async t => {
+  const inner = vaultDocument(createVault({ master: randomBytes(32), engine: createMemoryEngine() }), "geoportal", "destinations");
+  let failing = true;
+  const f = await fixture(t, { vault: createVault({ master: randomBytes(32), engine: createMemoryEngine() }), studioOwner: false, studioAdmin: true });
+  f.settings.destinationStore = { read: () => inner.read(), write: async value => {
+    if (failing) throw new Error("vault unavailable");
+    return inner.write(value);
+  } };
+  f.ownerSignIn();
+  const input = { label: "Team catalog", target: "https://team.example.test/geoportal", confirm: true };
+  assert.equal((await f.ownerCall("destinations", input)).status, 500);
+  assert.equal(f.settings.targets.length, 1, "nothing is activated when persistence fails");
+  failing = false;
+  assert.equal((await f.ownerCall("destinations", input)).status, 201);
+  assert.equal((await inner.read()).length, 1);
+});
+
+test("vault-backed import receipts are sealed, serve history and reconcile, and never leave a file", async t => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const f = await fixture(t, { vault });
+  const plan = await f.plan();
+  await f.call("publish", { planId: plan.id, confirm: true });
+  const job = await f.wait(plan.id);
+  assert.equal(job.state, "completed");
+  assert.deepEqual(await readdir(f.directory), []);
+  assert.deepEqual(await vault.list("receipts"), [plan.id]);
+  const sealed = await engine.get("receipts", plan.id);
+  assert.match(sealed, /^v1\./);
+  assert.ok(!sealed.includes("reviewed-imagery") && !sealed.includes("fixture-user"));
+  f.restart();
+  await f.login();
+  assert.deepEqual((await f.call("jobs")).value.jobs.map(entry => [entry.id, entry.state]), [[plan.id, "completed"]]);
+  const count = f.writes.length;
+  assert.equal((await f.call(`reconcile?id=${plan.id}`, {})).status, 200);
+  assert.equal(f.writes.length, count, "reconciliation is read-only");
+  assert.equal((await f.call(`job?id=${randomUUID()}`)).status, 404);
+});
+
+test("a vault receipt records each item before Studio writes it, keeps one item's progress to its own row, and browses without items", async t => {
+  const engine = createMemoryEngine(), rows = [], reads = [];
+  const watching = { ...engine,
+    async get(ns, key) { reads.push(ns); return engine.get(ns, key); },
+    async list(ns, prefix, after, limit) { reads.push(ns); return engine.list(ns, prefix, after, limit); },
+    async scan(ns, prefix, after, limit) { reads.push(ns); return engine.scan(ns, prefix, after, limit); },
+    async put(ns, key, value) { rows.push(ns); return engine.put(ns, key, value); },
+    async batch(steps) { rows.push(...steps.map(step => step.ns)); return engine.batch(steps); } };
+  const vault = createVault({ master: randomBytes(32), engine: watching });
+  const stored = vaultReceipts(vault), options = { vault, clearOwner: true }, count = 60;
+  const f = await fixture(t, options);
+  const plan = await f.plan(count, undefined, true);
+  const beforeWrite = [], beforeOwner = [];
+  const progress = async () => (await stored.read(plan.id)).items;
+  options.onRequest = async (method, path) => {
+    if (method === "POST" && /^\/stac\/collections\/[^/]+\/items$/.test(path)) {
+      const items = await progress();
+      beforeWrite.push({ submitted: items.filter(item => item.submitted).length, created: items.filter(item => item.created).length });
+    }
+  };
+  options.beforeOwnerWrite = async () => {
+    const id = decodeURIComponent(f.writes.at(-1).path.split("/")[4]);
+    const item = (await progress()).find(item => item.id === id);
+    beforeOwner.push(item.created === true && item.ownerAssignmentAttempted === true);
+  };
+  rows.length = 0;
+  await f.call("publish", { planId: plan.id, confirm: true });
+  const job = await f.wait(plan.id);
+  assert.equal(job.state, "completed");
+  assert.equal(beforeWrite.length, count);
+  beforeWrite.forEach((seen, index) => assert.deepEqual(seen, { submitted: index + 1, created: index }, `item ${index} is durably submitted before its write`));
+  assert.deepEqual(beforeOwner, Array(count).fill(true), "each owner write is preceded by a durable record that its item was created");
+  const sealedRows = rows.filter(ns => ns.startsWith("receipts")).length;
+  assert.ok(sealedRows < 20 * count, `${sealedRows} sealed rows for ${count} items grows with the batch, not with its square`);
+  reads.length = 0;
+  const history = await f.call("jobs");
+  assert.deepEqual(history.value.jobs.map(entry => [entry.id, entry.state, entry.itemCount]), [[plan.id, "completed", count]]);
+  assert.ok(!reads.includes("receipts_items"), "browsing history reads receipt headers, never their items");
+});
+
+test("vault-backed history marks an unfinished receipt interrupted without rewriting it, and refuses a damaged one", async t => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const f = await fixture(t, { vault });
+  await f.login();
+  const id = randomUUID(), saved = { id, owner: "fixture-user", target: config.target, collectionId: "unfinished", state: "running",
+    startedAt: new Date().toISOString(), items: [] };
+  await vault.put("receipts", id, saved);
+  f.restart();
+  await f.login();
+  assert.equal((await f.call("job?id=" + id)).value.state, "interrupted");
+  assert.equal((await f.call("jobs")).value.jobs[0].state, "interrupted");
+  assert.deepEqual(await vault.get("receipts", id), saved, "history does not rewrite receipts");
+  await engine.put("receipts", id, await engine.get("receipts", id) + "x");
+  const damaged = await f.call("jobs");
+  assert.equal(damaged.status, 500, "a damaged receipt is an error, never an empty history");
+  assert.match(damaged.value.error, /could not be decrypted/i);
+  assert.equal((await f.call("job?id=" + id)).status, 500);
+});
+
+test("a vault receipt ID is never reused by automatic publication", async t => {
+  const vault = createVault({ master: randomBytes(32), engine: createMemoryEngine() });
+  const f = await fixture(t, { vault });
+  const payload = batch(1);
+  const w = { targetId: config.defaultTarget, owner: "fixture-user",
+    collection: preparePublication(payload, config.target, "fixture-user").collection };
+  const auth = { authorization: "Basic " + Buffer.from("fixture-user:fixture-password").toString("base64") };
+  const id = randomUUID();
+  await vault.put("receipts", id, { id, owner: "fixture-user", target: config.target, collectionId: "earlier", state: "completed",
+    startedAt: new Date().toISOString(), items: [] });
+  await assert.rejects(f.automaticPublish(w, payload.items[0], id, auth), error => error.code === "EEXIST");
+  assert.equal(f.writes.length, 0, "nothing is written to Geoportal after the receipt already exists");
+});
+
 test("saved destination configuration rejects corrupted stores instead of silently losing destinations", async t => {
   const directory = await mkdtemp(join(tmpdir(), "studio-destinations-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -1734,6 +1948,476 @@ test("administrator append fails closed on incompatible rights, coverage, change
   assert.match((await f.wait(plan.value.id)).error, /requires a verified Geoportal administrator/);
   assert.equal(f.writes.length, 0);
 });
+const farItem = (overrides = {}) => {
+  const item = buildItem({ ...manualDraft(), id: "far-scene", title: "Far scene", datetime: "2023-01-02T03:04:05Z",
+    bbox: [-10, 40, -9, 41], href: "https://imagery.example.test/far.tif", ...overrides }, "old-collection", "https://old.example.test/stac");
+  item.assets.data.type = COG;
+  item.properties["proj:epsg"] = 4326;
+  return item;
+};
+const farBatch = (...items) => ({ collectionId: "reviewed-imagery", items: items.length ? items : [farItem()],
+  individual: true, collectionAction: "append" });
+async function existingCollection(f, change) {
+  const existing = preparePublication(batch(2), config.target).collection;
+  change?.(existing);
+  f.collections.set(existing.id, structuredClone(existing));
+  await f.login();
+  return existing;
+}
+// The consent travels with the publish approval, so one approval widens the extent and publishes the items.
+async function widen(f, review, extra = {}) {
+  const started = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true, ...extra });
+  assert.equal(started.status, 202, JSON.stringify(started.value));
+  return f.wait(review.value.id);
+}
+const itemPosts = f => f.writes.filter(write => write.path === "/stac/collections/reviewed-imagery/items");
+test("one approval widens an existing collection's extent and publishes the item outside it, changing only the extent", async t => {
+  const f = await fixture(t, { admin: true });
+  const existing = await existingCollection(f);
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.exceptions.map(({ id, kind, widenable, canOverwrite }) => [id, kind, widenable, canOverwrite]),
+    [["far-scene", "extent", true, false]]);
+  assert.match(review.value.exceptions[0].error, /outside the existing collection extent or time interval/);
+  assert.deepEqual(review.value.widening, { itemIds: ["far-scene"],
+    from: { bbox: [4, 52, 5, 53], interval: ["2024-06-08T10:46:31.000Z", "2024-06-08T10:46:31.000Z"] },
+    to: { bbox: [-10, 40, 5, 53], interval: ["2023-01-02T03:04:05Z", "2024-06-08T10:46:31.000Z"] } });
+  assert.equal(f.writes.length, 0, "Review never changes a collection");
+  assert.equal((await f.call("publish", { planId: review.value.id, confirm: true })).status, 409, "Without the consent nothing is selected");
+  assert.equal(f.writes.length, 0);
+  const job = await widen(f, review);
+  assert.equal(job.state, "completed", JSON.stringify(job));
+  assert.deepEqual(job.widening, { state: "applied", itemIds: ["far-scene"], from: review.value.widening.from, to: review.value.widening.to });
+  assert.equal(job.collectionVerified, true);
+  assert.equal("definitionChanges" in job, false, "Receipt lineage stays private");
+  assert.deepEqual(f.writes.map(write => [write.method ?? "POST", write.path]),
+    [["PUT", "/stac/collections"], ["POST", "/stac/collections/reviewed-imagery/items"]]);
+  const withoutExtent = ({ extent, ...rest }) => rest;
+  const stored = f.collections.get("reviewed-imagery");
+  assert.deepEqual(withoutExtent(stored), withoutExtent(existing), "Only the extent is rewritten");
+  assert.deepEqual(stored.extent, { spatial: { bbox: [[-10, 40, 5, 53]] },
+    temporal: { interval: [["2023-01-02T03:04:05Z", "2024-06-08T10:46:31.000Z"]] } });
+  const again = await f.call("plan", farBatch(farItem({ id: "far-again" })));
+  assert.deepEqual(again.value.exceptions, []);
+  assert.equal(again.value.widening, undefined);
+});
+test("a collection is widened only when the approval says so and only for what the review offered", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch(batch(3).items[2], farItem()));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.exceptions.map(({ id, kind }) => [id, kind]), [["far-scene", "extent"]]);
+  for (const widenCollection of ["yes", 1, null])
+    assert.equal((await f.call("publish", { planId: review.value.id, confirm: true, widenCollection })).status, 400);
+  assert.equal(f.writes.length, 0);
+  const publish = await f.call("publish", { planId: review.value.id, confirm: true });
+  assert.equal(publish.status, 202, JSON.stringify(publish.value));
+  const job = await f.wait(review.value.id);
+  assert.equal(job.state, "partial");
+  assert.equal(job.widening, undefined);
+  assert.deepEqual(job.items.map(item => [item.id, item.created, !!item.error]), [["scene-2", true, false], ["far-scene", false, true]]);
+  assert.match(job.items[1].error, /outside the existing collection extent/);
+  assert.deepEqual(f.writes.map(write => write.path), ["/stac/collections/reviewed-imagery/items"]);
+  assert.deepEqual(f.collections.get("reviewed-imagery").extent.spatial.bbox, [[4, 52, 5, 53]]);
+});
+test("a widening that is refused still publishes the items inside the extent and lists the rest", async t => {
+  const f = await fixture(t, { admin: true, rawRecord: stored => ({ ...stored, description: "Different" }) });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch(batch(3).items[2], farItem()));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  const job = await widen(f, review);
+  assert.equal(job.state, "partial", JSON.stringify(job));
+  assert.equal(job.widening.state, "refused");
+  assert.deepEqual(job.items.map(item => [item.id, item.verified, !!item.error]), [["scene-2", true, false], ["far-scene", false, true]]);
+  assert.match(job.items[1].error, /^Not published: the collection's extent could not be widened\. .*stored record differs/);
+  assert.deepEqual(f.writes.map(write => write.path), ["/stac/collections/reviewed-imagery/items"]);
+});
+test("a widening preview unions only what the reviewed items exceed and leaves open ends open", async t => {
+  const interval = (item, start, end) => Object.assign(item.properties, { datetime: null, start_datetime: start, end_datetime: end });
+  for (const [name, change, item, expected] of [
+    ["place only", () => {}, farItem({ datetime: "2024-06-08T10:46:31Z" }),
+      { bbox: [-10, 40, 5, 53], interval: ["2024-06-08T10:46:31.000Z", "2024-06-08T10:46:31.000Z"] }],
+    ["later date only", () => {}, farItem({ bbox: [4, 52, 5, 53], datetime: "2025-03-04T05:06:07Z" }),
+      { bbox: [4, 52, 5, 53], interval: ["2024-06-08T10:46:31.000Z", "2025-03-04T05:06:07Z"] }],
+    ["open start", existing => { existing.extent.temporal.interval = [[null, "2024-06-08T10:46:31.000Z"]]; },
+      farItem({ bbox: [4, 52, 5, 53], datetime: "2025-03-04T05:06:07Z" }),
+      { bbox: [4, 52, 5, 53], interval: [null, "2025-03-04T05:06:07Z"] }],
+    ["open end", existing => { existing.extent.temporal.interval = [["2024-06-08T10:46:31.000Z", null]]; },
+      farItem({ bbox: [4, 52, 5, 53], datetime: "2020-01-01T00:00:00Z" }),
+      { bbox: [4, 52, 5, 53], interval: ["2020-01-01T00:00:00Z", null] }],
+    ["acquisition interval", () => {}, (() => {
+      const scene = farItem({ bbox: [4, 52, 5, 53] });
+      interval(scene, "2022-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+      return scene;
+    })(), { bbox: [4, 52, 5, 53], interval: ["2022-01-01T00:00:00Z", "2026-01-01T00:00:00Z"] }]
+  ]) {
+    await t.test(name, async t => {
+      const f = await fixture(t, { admin: true });
+      await existingCollection(f, change);
+      const review = await f.call("plan", farBatch(item));
+      assert.equal(review.status, 200, JSON.stringify(review.value));
+      assert.deepEqual(review.value.widening.to, expected);
+    });
+  }
+});
+test("widening keeps the creator's append rights and earlier receipts verifiable even when an administrator widens", async t => {
+  const options = {};
+  const f = await fixture(t, options);
+  const create = await f.plan(1);
+  await f.call("publish", { planId: create.id, confirm: true });
+  assert.equal((await f.wait(create.id)).state, "completed");
+  assert.equal((await f.call("plan", farBatch())).value.exceptions[0].kind, "extent", "The verified creator may review a widening");
+  Object.assign(options, { identity: "other-admin", admin: true, itemOwner: "other-admin" });
+  await f.login();
+  const review = await f.call("plan", farBatch());
+  const widened = await widen(f, review);
+  assert.equal(widened.state, "completed", JSON.stringify(widened));
+  assert.equal(widened.widening.state, "applied");
+  Object.assign(options, { identity: "fixture-user", admin: false, itemOwner: undefined });
+  await f.login();
+  const checked = await f.call(`reconcile?id=${create.id}`, {});
+  assert.equal(checked.value.state, "completed");
+  assert.equal(checked.value.collectionVerified, true);
+  assert.equal("definitionChanges" in checked.value, false, "Receipt lineage stays private");
+  const next = await f.call("plan", farBatch(farItem({ id: "far-next" })));
+  assert.equal(next.status, 200, JSON.stringify(next.value));
+  assert.deepEqual(next.value.exceptions, []);
+  await f.call("publish", { planId: next.value.id, confirm: true });
+  assert.equal((await f.wait(next.value.id)).state, "completed");
+});
+test("a verified creator can widen their own collection without administrator rights", async t => {
+  const options = {};
+  const f = await fixture(t, options);
+  const create = await f.plan(1);
+  await f.call("publish", { planId: create.id, confirm: true });
+  assert.equal((await f.wait(create.id)).state, "completed");
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  const widened = await widen(f, review);
+  assert.equal(widened.state, "completed", JSON.stringify(widened));
+  assert.equal(widened.widening.state, "applied");
+  const next = await f.call("plan", farBatch(farItem({ id: "far-next" })));
+  assert.deepEqual(next.value.exceptions, []);
+  options.identity = "other-publisher";
+  await f.login();
+  assert.equal((await f.call("plan", farBatch())).status, 403, "Another publisher gains nothing from the widening");
+});
+test("a widening that cannot be relied on is refused before any change, and nothing outside the extent is published", async t => {
+  const geometry = { type: "Polygon", coordinates: [[[4, 52], [5, 52], [5, 53], [4, 53], [4, 52]]] };
+  const unavailable = /did not give Studio this collection's stored record/;
+  for (const { name, options, seed, code, error, written } of [
+    { name: "stored record unreadable", options: { rawCollection: "redirect" }, code: "extent_unavailable", error: unavailable },
+    { name: "stored record denied", options: { rawCollection: "denied" }, code: "extent_unavailable", error: unavailable },
+    { name: "stored record differs from the published one", options: { rawRecord: stored => ({ ...stored, description: "Different" }) },
+      code: "extent_unavailable", error: /stored record differs/ },
+    { name: "custom boundary", seed: existing => { existing.extent.spatial.geometry = geometry; },
+      code: "extent_unavailable", error: /custom boundary/ },
+    { name: "record without providers, which Geoportal would reject on update", seed: existing => { delete existing.providers; },
+      code: "extent_unavailable", error: /requires providers/ },
+    { name: "automatic source", options: { automation: { covers: () => true } }, code: "extent_automatic", error: /automatic source/ },
+    { name: "update denied", options: { denyCollectionUpdate: true }, code: "extent_denied", written: 1,
+      error: /did not allow this account to change the collection's extent/ }
+  ]) {
+    await t.test(name, async t => {
+      const f = await fixture(t, { admin: true, ...options });
+      await existingCollection(f, seed);
+      const review = await f.call("plan", farBatch());
+      assert.equal(review.status, 200, JSON.stringify(review.value));
+      const before = structuredClone(f.collections.get("reviewed-imagery"));
+      const job = await widen(f, review);
+      assert.equal(job.state, "partial", JSON.stringify(job));
+      assert.equal(job.widening.state, "refused");
+      assert.equal(job.widening.code, code);
+      assert.match(job.widening.error, error);
+      assert.match(job.items[0].error, /^Not published: the collection's extent could not be widened\. /);
+      assert.equal(job.items[0].submitted, false);
+      assert.equal(f.writes.length, written ?? 0, "Nothing is written unless Geoportal itself decided");
+      assert.equal(itemPosts(f).length, 0);
+      assert.deepEqual(f.collections.get("reviewed-imagery"), before);
+    });
+  }
+});
+test("a collection that changed after review stops the batch before the extent or any item is written", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  f.collections.get("reviewed-imagery").title = "Renamed";
+  const job = await widen(f, review);
+  assert.equal(job.state, "failed", JSON.stringify(job));
+  assert.match(job.error, /changed since append review/);
+  assert.equal(job.widening.state, "pending", "The page must say the collection was not changed");
+  assert.equal(f.writes.length, 0);
+});
+test("an expired review cannot widen or publish", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch());
+  f.advance(11 * 60 * 1000);
+  const refused = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true });
+  assert.equal(refused.status, 409);
+  assert.match(refused.value.error, /current plan/);
+  assert.equal(f.writes.length, 0);
+});
+test("widening refuses a stored record whose integers a read-and-rewrite would silently change", async t => {
+  for (const [name, written, applied] of [
+    ["integer beyond 2^53", "9007199254740993", false],
+    ["very large integer", "12345678901234567890", false],
+    ["largest safe integer", "9007199254740991", true]
+  ]) {
+    await t.test(name, async t => {
+      const f = await fixture(t, { admin: true, rawCollectionText: stored => JSON.stringify(stored).replace(String(stored.serial), written) });
+      await existingCollection(f, existing => { existing.serial = Number(written); });
+      const review = await f.call("plan", farBatch());
+      assert.equal(review.status, 200, JSON.stringify(review.value));
+      const job = await widen(f, review);
+      if (applied) {
+        assert.equal(job.state, "completed", JSON.stringify(job));
+        return assert.equal(f.writes.filter(write => write.method === "PUT").length, 1);
+      }
+      assert.equal(job.widening.state, "refused");
+      assert.equal(job.widening.code, "extent_unavailable");
+      assert.match(job.widening.error, /cannot be written back exactly/);
+      assert.equal(f.writes.length, 0);
+    });
+  }
+});
+test("a widening whose outcome cannot be confirmed stops the batch, appends nothing and never repeats the write", async t => {
+  const expiresAfterWrite = () => {
+    let written = false;
+    return { onRequest: method => { if (method === "PUT") written = true; else if (written) return Response.json({}, { status: 401 }); } };
+  };
+  for (const [name, options, expected] of [
+    ["lost response, change stored", { nonJsonCollectionUpdate: true }, null],
+    ["lost response, change not stored", { nonJsonCollectionUpdate: true, dropCollectionUpdate: true }, /could not confirm the new extent/],
+    ["accepted but not visible", { dropCollectionUpdate: true }, /not visible yet/],
+    ["sign-in expired after the write", expiresAfterWrite(), /may already be wider/]
+  ]) {
+    await t.test(name, async t => {
+      const f = await fixture(t, { admin: true, ...options });
+      await existingCollection(f);
+      const review = await f.call("plan", farBatch());
+      const job = await widen(f, review);
+      assert.equal(f.writes.filter(write => write.method === "PUT").length, 1);
+      if (!expected) {
+        assert.equal(job.state, "completed", JSON.stringify(job));
+        assert.equal(job.widening.state, "applied");
+        return assert.equal(itemPosts(f).length, 1);
+      }
+      assert.equal(job.state, "failed", JSON.stringify(job));
+      assert.match(job.error, expected);
+      assert.equal(job.widening.state, "unconfirmed", "The page needs this to say the collection may have been widened");
+      assert.equal(itemPosts(f).length, 0, "Nothing is appended after an unconfirmed widening");
+    });
+  }
+});
+const savedReceipt = async (f, id) => JSON.parse(await readFile(join(f.directory, `${id}.json`), "utf8"));
+async function createdCollection(f) {
+  const create = await f.plan(1);
+  await f.call("publish", { planId: create.id, confirm: true });
+  assert.equal((await f.wait(create.id)).state, "completed");
+  return create;
+}
+test("a receipt that is checked while its collection is widened keeps the widening's lineage and stays verifiable", async t => {
+  let overlap;
+  const f = await fixture(t, { onRequest: (method, path) => overlap?.(method, path) });
+  const create = await createdCollection(f);
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  overlap = async (method, path) => {
+    if (method !== "GET" || path !== "/stac/collections/reviewed-imagery") return;
+    overlap = undefined;
+    const widened = await widen(f, review);
+    assert.equal(widened.state, "completed", JSON.stringify(widened));
+  };
+  await f.call(`reconcile?id=${create.id}`, {});
+  assert.equal(overlap, undefined, "The widening ran while the check was in progress");
+  assert.equal((await savedReceipt(f, create.id)).definitionChanges?.length, 1, "The check must not erase the lineage");
+  const checked = await f.call(`reconcile?id=${create.id}`, {});
+  assert.equal(checked.value.state, "completed");
+  assert.equal(checked.value.collectionVerified, true);
+});
+test("a widening Geoportal refuses leaves no lineage, while one it may have applied keeps the lineage", async t => {
+  for (const [name, options, lineage] of [
+    ["refused", { denyCollectionUpdate: true }, 0],
+    ["sign-in expired", { denyCollectionUpdate: 401 }, 0],
+    ["lost response, change not stored", { nonJsonCollectionUpdate: true, dropCollectionUpdate: true }, 1]
+  ]) {
+    await t.test(name, async t => {
+      const f = await fixture(t, options);
+      const create = await createdCollection(f);
+      const review = await f.call("plan", farBatch());
+      assert.equal(review.status, 200, JSON.stringify(review.value));
+      const job = await widen(f, review);
+      assert.notEqual(job.state, "completed", JSON.stringify(job));
+      for (const [label, id] of [["creation receipt", create.id], ["this import's receipt", job.id]]) {
+        const receipt = await savedReceipt(f, id);
+        assert.equal(receipt.definitionChanges?.length ?? 0, lineage, label);
+        if (!lineage) assert.equal("definitionChanges" in receipt, false, label);
+      }
+    });
+  }
+});
+test("a refused widening keeps the lineage of an earlier attempt that may have been applied", async t => {
+  const options = { nonJsonCollectionUpdate: true, dropCollectionUpdate: true };
+  const f = await fixture(t, options);
+  const create = await createdCollection(f);
+  const first = await f.call("plan", farBatch());
+  assert.equal(first.status, 200, JSON.stringify(first.value));
+  assert.equal((await widen(f, first)).widening.state, "unconfirmed");
+  assert.equal((await savedReceipt(f, create.id)).definitionChanges?.length, 1);
+  Object.assign(options, { nonJsonCollectionUpdate: false, dropCollectionUpdate: false, denyCollectionUpdate: true });
+  const second = await f.call("plan", farBatch());
+  assert.equal(second.status, 200, JSON.stringify(second.value));
+  assert.equal((await widen(f, second)).widening.state, "refused");
+  assert.equal((await savedReceipt(f, create.id)).definitionChanges?.length, 1, "The first write may have been stored");
+});
+test("while a collection is being widened its receipt says so, and no import, review or second widening can start", async t => {
+  let entered, release;
+  const started = new Promise(resolve => { entered = resolve; });
+  // Released after a delay too, so a regression fails the assertions instead of hanging the run.
+  const paused = new Promise(resolve => { release = resolve; setTimeout(resolve, 5000).unref(); });
+  const f = await fixture(t, { admin: true, beforeCollectionUpdate: async () => { entered(); await paused; } });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  const publish = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true });
+  assert.equal(publish.status, 202, JSON.stringify(publish.value));
+  await started;
+  try {
+    const receipt = await savedReceipt(f, review.value.id);
+    assert.equal(receipt.state, "running");
+    assert.equal(receipt.widening.state, "unconfirmed", "A crash now must leave the receipt saying the collection may be wider");
+    const again = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true });
+    assert.equal(again.status, 200, JSON.stringify(again.value));
+    assert.equal(again.value.state, "running");
+    const second = await f.call("plan", farBatch(farItem({ id: "far-second" })));
+    assert.equal(second.status, 409, JSON.stringify(second.value));
+    assert.match(second.value.error, /already running/);
+  } finally { release(); }
+  const job = await f.wait(review.value.id);
+  assert.equal(job.state, "completed", JSON.stringify(job));
+  assert.deepEqual(f.writes.map(write => [write.method ?? "POST", write.path]),
+    [["PUT", "/stac/collections"], ["POST", "/stac/collections/reviewed-imagery/items"]]);
+});
+test("a receipt left running by a crash during a widening says the collection may be wider", async t => {
+  let entered;
+  const started = new Promise(resolve => { entered = resolve; });
+  const f = await fixture(t, { admin: true, beforeCollectionUpdate: async () => { entered(); await new Promise(() => {}); } });
+  await existingCollection(f);
+  const review = await f.call("plan", farBatch());
+  assert.equal((await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true })).status, 202);
+  await started;
+  f.restart();
+  await f.login();
+  const job = (await f.call(`job?id=${review.value.id}`)).value;
+  assert.equal(job.state, "interrupted");
+  assert.equal(job.widening.state, "unconfirmed");
+  assert.equal(itemPosts(f).length, 0);
+});
+test("only extent exceptions can be widened; rights mismatches and unusable item times stay skipped", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const odd = farItem({ id: "odd-time", bbox: [4, 52, 5, 53] });
+  odd.properties.start_datetime = "2024-01-01";
+  const review = await f.call("plan", farBatch(odd));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.exceptions.map(({ id, kind, widenable }) => [id, kind, widenable]), [["odd-time", "extent", false]]);
+  assert.equal(review.value.widening, undefined);
+  const refused = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true });
+  assert.equal(refused.status, 409);
+  assert.match(refused.value.error, /Only an append review that offered a wider extent can widen/);
+  f.collections.get("reviewed-imagery").license = "CC-BY-4.0";
+  const rights = await f.call("plan", farBatch());
+  assert.equal(rights.value.exceptions.length, 1);
+  assert.equal(rights.value.exceptions[0].kind, undefined);
+  assert.equal(rights.value.widening, undefined);
+  assert.equal((await f.call("publish", { planId: rights.value.id, confirm: true, widenCollection: true })).status, 409);
+  assert.equal(f.writes.length, 0);
+});
+test("no widening is offered for an item that would still be skipped for its ID", async t => {
+  const f = await fixture(t, { admin: true, unknownItem: "far-unknown" });
+  await existingCollection(f);
+  f.items.set("far-foreign", { id: "far-foreign", type: "Feature", collection: "another", sys_owner_s: "fixture-user" });
+  const review = await f.call("plan", farBatch(farItem({ id: "far-foreign" }), farItem({ id: "far-unknown" })));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.exceptions.map(({ id, kind, widenable }) => [id, kind, widenable]),
+    [["far-foreign", undefined, undefined], ["far-unknown", undefined, undefined]]);
+  assert.match(review.value.exceptions[0].error, /not your item/);
+  assert.match(review.value.exceptions[1].error, /did not confirm/);
+  assert.equal(review.value.widening, undefined);
+  const refused = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true });
+  assert.equal(refused.status, 409);
+  assert.match(refused.value.error, /Only an append review that offered a wider extent/);
+  assert.equal(f.writes.length, 0);
+});
+test("a widening covers only the items that are published once it is made", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  f.items.set("far-foreign", { id: "far-foreign", type: "Feature", collection: "another", sys_owner_s: "fixture-user" });
+  const clean = farItem({ id: "far-clean", bbox: [20, 60, 21, 61], datetime: "2025-05-05T00:00:00Z" });
+  const review = await f.call("plan", farBatch(farItem({ id: "far-foreign" }), clean));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.widening, { itemIds: ["far-clean"],
+    from: { bbox: [4, 52, 5, 53], interval: ["2024-06-08T10:46:31.000Z", "2024-06-08T10:46:31.000Z"] },
+    to: { bbox: [4, 52, 21, 61], interval: ["2024-06-08T10:46:31.000Z", "2025-05-05T00:00:00Z"] } });
+  const job = await widen(f, review);
+  assert.equal(job.state, "partial", JSON.stringify(job));
+  assert.deepEqual(job.widening.itemIds, ["far-clean"]);
+  assert.deepEqual(job.items.map(item => [item.id, item.created, !!item.error]), [["far-foreign", false, true], ["far-clean", true, false]]);
+  assert.deepEqual(f.collections.get("reviewed-imagery").extent.spatial.bbox, [[4, 52, 21, 61]]);
+});
+test("an item whose source thumbnail could not be written is neither published nor counted in the widening", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const kept = farItem({ id: "far-kept", bbox: [20, 60, 21, 61], datetime: "2025-05-05T00:00:00Z" });
+  const review = await f.call("plan", farBatch(farItem({ id: "far-lost" }), kept));
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.widening.itemIds, ["far-lost", "far-kept"]);
+  const everything = await f.call("publish", { planId: review.value.id, confirm: true, widenCollection: true, failedThumbnailIds: ["far-lost", "far-kept"] });
+  assert.equal(everything.status, 409, "Nothing left to widen for");
+  assert.equal(f.writes.length, 0);
+  const job = await widen(f, review, { failedThumbnailIds: ["far-lost"] });
+  assert.equal(job.state, "partial", JSON.stringify(job));
+  assert.deepEqual(job.widening, { state: "applied", itemIds: ["far-kept"],
+    from: { bbox: [4, 52, 5, 53], interval: ["2024-06-08T10:46:31.000Z", "2024-06-08T10:46:31.000Z"] },
+    to: { bbox: [4, 52, 21, 61], interval: ["2024-06-08T10:46:31.000Z", "2025-05-05T00:00:00Z"] } });
+  assert.deepEqual(job.items.map(item => [item.id, item.created, !!item.error]), [["far-lost", false, true], ["far-kept", true, false]]);
+  assert.match(job.items[0].error, /Source thumbnail write was not confirmed/);
+  assert.deepEqual(f.collections.get("reviewed-imagery").extent.spatial.bbox, [[4, 52, 21, 61]]);
+  assert.deepEqual(f.collections.get("reviewed-imagery").extent.temporal.interval, [["2024-06-08T10:46:31.000Z", "2025-05-05T00:00:00Z"]]);
+});
+test("an out-of-extent item that replaces the account's own item needs both the overwrite and the widening", async t => {
+  const f = await fixture(t, { admin: true });
+  await existingCollection(f);
+  const prepared = preparePublication(farBatch(), config.target, "fixture-user").items[0];
+  f.items.set("far-scene", { ...prepared, sys_owner_s: "fixture-user", sys_access_s: "private",
+    sys_access_groups_s: ["private-group"], sys_approval_status_s: "pending" });
+  const review = await f.call("plan", farBatch());
+  assert.equal(review.status, 200, JSON.stringify(review.value));
+  assert.deepEqual(review.value.exceptions.map(({ id, kind, widenable, canOverwrite }) => [id, kind, widenable, canOverwrite]),
+    [["far-scene", "extent", true, true]]);
+  assert.deepEqual(review.value.widening.itemIds, ["far-scene"]);
+  const choose = choices => f.call("publish", { planId: review.value.id, confirm: true, ...choices });
+  assert.equal((await choose({ widenCollection: true })).status, 409, "Widening alone leaves nothing to publish");
+  assert.equal((await choose({ overwriteIds: ["far-scene"] })).status, 409, "The overwrite needs the wider extent");
+  assert.equal(f.writes.length, 0);
+  const job = await widen(f, review, { overwriteIds: ["far-scene"] });
+  assert.equal(job.state, "completed", JSON.stringify(job));
+  assert.equal(job.widening.state, "applied");
+  assert.equal(job.items[0].updated, true);
+  assert.deepEqual(f.writes.map(write => [write.method ?? "POST", write.path]),
+    [["PUT", "/stac/collections"], ["PUT", "/rest/metadata/item/far-scene"]]);
+});
+test("a new batch cannot be widened into an existing collection by a review that is not an append", async t => {
+  const f = await fixture(t, { admin: true });
+  const review = await f.plan(1);
+  assert.equal(review.mode, "create");
+  const refused = await f.call("publish", { planId: review.id, confirm: true, widenCollection: true });
+  assert.equal(refused.status, 409);
+  assert.match(refused.value.error, /Only an append review that offered a wider extent/);
+  assert.equal(f.writes.length, 0);
+});
 test("uncertain item writes into an existing empty collection reconcile without recreating or retrying", async t => {
   const f = await fixture(t, { timeoutAfterWrite: true });
   const payload = preparePublication(batch(1), config.target);
@@ -1792,4 +2476,167 @@ test("in-app automatic sources take a Basic publisher login only through the ser
   assert.equal(created[0].stored.method, "basic"); assert.equal(created[0].stored.username, "pub");
   assert.equal(created[0].context.sourceUser, "studio-user"); assert.equal(created[0].context.user, "fixture-user");
   assert.doesNotMatch(JSON.stringify(result.value), /synthetic-secret/);
+});
+
+const studioAccount = "fixture-org:fixture-user";
+async function trackedJobs(t) {
+  const jobs = await createJobs({ sweepMs: 0, log: () => {} });
+  t.after(() => jobs.close());
+  return jobs;
+}
+// A receipt reads finished a moment before its background job does, so tests wait for the job itself.
+async function finishedJob(jobs, account = studioAccount) {
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const [job] = jobs.list(account);
+    if (job && job.state !== "running") return job;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error("The background job never finished.");
+}
+const logOf = (jobs, id) => jobs.poll(studioAccount, { [id]: 0 }).jobs.find(job => job.id === id).events.map(event => [event.level, event.message]);
+
+test("a publish shows in the background job list with progress, milestones, its receipt and a completed outcome", async t => {
+  const jobs = await trackedJobs(t);
+  const f = await fixture(t, { jobs, studioAccount });
+  const plan = await f.plan(8);
+  assert.deepEqual(jobs.list(studioAccount), [], "Review alone starts no job");
+  assert.equal((await f.call("publish", { planId: plan.id, confirm: true })).status, 202);
+  assert.equal((await f.wait(plan.id)).state, "completed");
+  const job = await finishedJob(jobs);
+  assert.equal(jobs.list(studioAccount).length, 1);
+  assert.deepEqual([job.kind, job.state, job.title, job.cancellable], ["publish", "completed", "Publish 8 items to reviewed-imagery", false]);
+  assert.deepEqual(job.link, { receipt: plan.id });
+  assert.deepEqual(job.progress, { done: 8, total: 8, unit: "items" });
+  assert.equal(job.outcome, 'Published 8 items to "reviewed-imagery" and confirmed them in the catalog.');
+  assert.deepEqual(logOf(jobs, job.id), [
+    ["info", 'Created the collection "reviewed-imagery".'],
+    ["info", "Processed 2 of 8 items."], ["info", "Processed 4 of 8 items."], ["info", "Processed 6 of 8 items."], ["info", "Processed 8 of 8 items."],
+    ["info", "Checking that every item is in the catalog."],
+    ["success", job.outcome]
+  ]);
+  assert.deepEqual(jobs.list("fixture-org:someone-else"), [], "Another account sees nothing");
+  assert.doesNotMatch(JSON.stringify(jobs.poll(studioAccount)), /fixture-password|Basic |Authorization/);
+});
+
+test("a publish with item exceptions ends as needing attention and counts them as it goes", async t => {
+  const jobs = await trackedJobs(t);
+  const f = await fixture(t, { jobs, studioAccount, failSecond: true, missingHttp: true });
+  await f.login();
+  const plan = await f.call("plan", { ...batch(3), individual: true, collectionAction: "detect" });
+  await f.call("publish", { planId: plan.value.id, confirm: true });
+  const receipt = await f.wait(plan.value.id);
+  assert.equal(receipt.state, "partial");
+  const job = await finishedJob(jobs);
+  assert.equal(job.state, "attention");
+  assert.deepEqual(job.progress, { done: 3, total: 3, unit: "items", note: "1 item needs attention" });
+  assert.equal(job.outcome, receipt.error);
+  assert.deepEqual(logOf(jobs, job.id), [
+    ["info", 'Created the collection "reviewed-imagery".'],
+    ["info", "Processed 1 of 3 items."],
+    ["warning", "Processed 2 of 3 items. 1 item needs attention."],
+    ["warning", "Processed 3 of 3 items. 1 item needs attention."],
+    ["info", "Checking that every item is in the catalog."],
+    ["warning", receipt.error]
+  ]);
+});
+
+test("a publish that stops before writing anything ends as failed with the receipt's own message", async t => {
+  const jobs = await trackedJobs(t);
+  const f = await fixture(t, { jobs, studioAccount });
+  const plan = await f.plan();
+  f.collections.set("reviewed-imagery", { id: "reviewed-imagery" });
+  await f.call("publish", { planId: plan.id, confirm: true });
+  const receipt = await f.wait(plan.id);
+  assert.equal(receipt.state, "failed");
+  const job = await finishedJob(jobs);
+  assert.equal(job.state, "failed");
+  assert.equal(job.outcome, receipt.error);
+  assert.deepEqual(job.progress, { done: 0, total: 2, unit: "items" });
+  assert.deepEqual(logOf(jobs, job.id), [["error", receipt.error]]);
+});
+
+test("the log says whether the collection's extent was widened or the items outside it were left out", async t => {
+  const applied = await trackedJobs(t);
+  const wide = await fixture(t, { admin: true, jobs: applied, studioAccount });
+  await existingCollection(wide);
+  assert.equal((await widen(wide, await wide.call("plan", farBatch()))).state, "completed");
+  assert.deepEqual(logOf(applied, (await finishedJob(applied)).id).slice(0, 2), [
+    ["info", "Widened the collection's extent to fit the items you approved."],
+    ["info", 'Adding to the existing collection "reviewed-imagery".']
+  ]);
+  const refusedJobs = await trackedJobs(t);
+  const narrow = await fixture(t, { admin: true, jobs: refusedJobs, studioAccount, denyCollectionUpdate: true });
+  await existingCollection(narrow);
+  assert.equal((await widen(narrow, await narrow.call("plan", farBatch()))).state, "partial");
+  const refused = await finishedJob(refusedJobs);
+  assert.equal(refused.state, "attention");
+  assert.deepEqual(logOf(refusedJobs, refused.id)[0],
+    ["warning", "The collection's extent could not be widened, so the items outside it were not published."]);
+});
+
+test("a publish starts no background job without a job manager or a signed-in Studio account", async t => {
+  const jobs = await trackedJobs(t), begun = [];
+  const spy = { ...jobs, begin: spec => { begun.push(spec); return jobs.begin(spec); } };
+  const anonymous = await fixture(t, { jobs: spy });
+  const first = await anonymous.plan(2);
+  await anonymous.call("publish", { planId: first.id, confirm: true });
+  assert.equal((await anonymous.wait(first.id)).state, "completed");
+  const unmanaged = await fixture(t, { studioAccount });
+  const second = await unmanaged.plan(2);
+  await unmanaged.call("publish", { planId: second.id, confirm: true });
+  assert.equal((await unmanaged.wait(second.id)).state, "completed");
+  assert.deepEqual(begun, []);
+  assert.deepEqual(jobs.list(studioAccount), []);
+});
+
+test("a background job list that fails never fails an import or keeps its IDs locked", async t => {
+  const logged = t.mock.method(console, "error", () => {});
+  const jobs = await trackedJobs(t);
+  const cannotStart = { ...jobs, begin: () => { throw new Error("job list unavailable"); } };
+  const cannotFinish = { ...jobs, begin: spec => ({ ...jobs.begin(spec), finish: async () => { throw new Error("job write failed"); } }) };
+  for (const broken of [cannotStart, cannotFinish]) {
+    const f = await fixture(t, { jobs: broken, studioAccount, waitAttempts: 300 });
+    const first = await f.plan(2);
+    assert.equal((await f.call("publish", { planId: first.id, confirm: true })).status, 202);
+    assert.equal((await f.wait(first.id)).state, "completed");
+    const next = (await f.call("plan", { collectionId: "second-imagery", items: [farItem({ id: "other-scene" })] })).value;
+    assert.equal((await f.call("publish", { planId: next.id, confirm: true })).status, 202, "the account's next import is not blocked");
+    assert.equal((await f.wait(next.id)).state, "completed");
+  }
+  assert.deepEqual([...new Set(logged.mock.calls.map(call => call.arguments[0]))], [
+    "The background job list could not start tracking this import.",
+    "The background job list could not record this import's outcome."
+  ]);
+});
+
+test("a large import gets a time budget that grows with its size instead of a flat ten minutes", async t => {
+  let tick;
+  const f = await fixture(t, { vault: createVault({ master: randomBytes(32), engine: createMemoryEngine() }),
+    onRequest: (method, path) => { if (method === "POST" && path.endsWith("/items")) tick(4000); } });
+  tick = f.advance;
+  const plan = await f.plan(185);
+  await f.call("publish", { planId: plan.id, confirm: true });
+  const job = await f.wait(plan.id);
+  assert.equal(job.state, "completed", job.error);
+  assert.equal(job.items.filter(item => item.verified).length, 185);
+});
+
+test("an import still stops when the Geoportal sign-in runs out, and the message names no fixed budget", async t => {
+  let tick;
+  const f = await fixture(t, { onRequest: (method, path) => { if (method === "POST" && path.endsWith("/items")) tick(4 * 60000); } });
+  tick = f.advance;
+  await f.login();
+  f.advance(22 * 60000);
+  const plan = (await f.call("plan", batch(3))).value;
+  await f.call("publish", { planId: plan.id, confirm: true });
+  // The clock ends past the sign-in's life, so the status endpoint would refuse; the saved receipt is read instead.
+  let receipt;
+  for (let attempt = 0; attempt < 500 && receipt?.state !== "partial"; attempt++) {
+    receipt = JSON.parse(await readFile(join(f.directory, `${plan.id}.json`), "utf8"));
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(receipt.state, "partial");
+  assert.deepEqual(receipt.items.map(item => item.submitted), [true, true, false]);
+  assert.match(receipt.error, /expired/);
+  assert.doesNotMatch(receipt.error, /10-minute/);
 });

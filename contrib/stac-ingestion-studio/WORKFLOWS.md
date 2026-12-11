@@ -7,7 +7,8 @@ ArcGIS organization/Portal before these workflows open. The deployed verified-se
 update uses the deployment code to authorize ArcGIS app configuration and a
 sign-in test before anything is saved. No operator username is typed: the
 verified setup account becomes the shared-connections manager. Once setup
-finishes, other active members can sign in without waiting for that account.
+finishes, the operator chooses a publisher group; its members can then sign in
+without waiting for that account.
 The local Studio was freshly installed from package
 `stac-ingestion-studio-0.1.0-2026-11-03T14-18-03-068Z-30271cfc`, without the
 previous incomplete identity or any saved connections. The stopped previous
@@ -287,6 +288,32 @@ No catalog endpoint or payload contract is inferred from the current default URL
 Acceptance: one real imagery item travels from source through inventory and
 review into Geoportal, is discoverable there, and its assets are accessible from
 the intended client. Only then scale formats and production batch sizes.
+
+## Stored data, ownership and background work
+
+Everything Studio saves on the server lives in an encrypted H2 database: Geoportal
+connections, cloud and automatic-source credentials, sign-in settings, registered
+sources, import receipts, account workspace copies and background-work results. See
+[encrypted storage](INSTALLATION.md#encrypted-storage-h2). Without it Studio keeps its
+earlier private files and logs that encrypted storage is off.
+
+Sign-in is limited to the operator, the administrators and the members of the one
+ArcGIS publisher group the operator chooses. Each registered source records the account
+that added it, and each Geoportal connection records who added it and is shared.
+Operators and administrators can list every account's sources, read-only, without keys;
+publishers see only their own.
+
+Reading a large STAC catalog and publishing a batch run on the Studio server as
+background work. The page follows a small catalog for about 20 seconds and then hands it
+to **Log → Background work**, where progress, the result and, for reads, **Cancel** stay
+available for 24 hours. Closing Studio does not stop either. Background work keeps
+credentials in memory only: a restart marks running work interrupted, and a publish also
+ends with its 30-minute Geoportal sign-in. Recover with **Check result (no writes)**.
+See [large batches](docs/PUBLISHING.md#large-batches-and-progress).
+
+Acceptance: a catalog read or publish that outlasts its page still finishes and reports
+in the Log after a reload; someone outside the publisher group cannot sign in; a
+publisher never sees another account's sources or keys.
 
 ## UI and delivery
 

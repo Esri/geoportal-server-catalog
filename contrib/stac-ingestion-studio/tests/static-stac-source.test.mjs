@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { crawlStaticStac } from "../server/static-stac-source.mjs";
+import { checkCrawlUrl, crawlStaticStac } from "../server/static-stac-source.mjs";
 import { publicLookup } from "../server/harvest-http.mjs";
 import { SourceError } from "../server/sources.mjs";
 
@@ -282,4 +282,70 @@ test("crawlStaticStac rejects an unreachable root URL with a clear network error
     crawlStaticStac("https://unreachable.example.test/catalog.json", { fetch: mockFetch({}) }),
     error => error instanceof SourceError && error.status === 502 && /Could not reach/.test(error.message)
   );
+});
+
+const catalogRoutes = () => ({
+  "https://example.test/catalog.json": { body: { type: "Catalog", stac_version: "1.0.0", id: "root",
+    links: [{ rel: "self", href: "https://example.test/catalog.json" }, { rel: "child", href: "./collection.json" }] } },
+  "https://example.test/collection.json": { body: { type: "Collection", stac_version: "1.0.0", id: "coll",
+    links: [{ rel: "self", href: "https://example.test/collection.json" }, { rel: "item", href: "items/a.json" }, { rel: "item", href: "items/b.json" }] } },
+  "https://example.test/items/a.json": { body: stacItem("a") },
+  "https://example.test/items/b.json": { body: stacItem("b") }
+});
+
+test("a crawl reports its running counts before each document and once more at the end", async () => {
+  const calls = [];
+  const result = await crawlStaticStac("https://example.test/catalog.json", { fetch: mockFetch(catalogRoutes()) },
+    { onProgress: progress => calls.push(progress) });
+  assert.equal(result.itemCount, 2);
+  assert.deepEqual(calls, [{ documents: 0, items: 0 }, { documents: 1, items: 0 }, { documents: 2, items: 0 }, { documents: 3, items: 1 },
+    { documents: 4, items: 2 }]);
+});
+
+test("a crawl stops with a cancelled error when its caller cancels, before and during a request", async () => {
+  const before = new AbortController();
+  before.abort();
+  const calls = [];
+  await assert.rejects(crawlStaticStac("https://example.test/catalog.json", { fetch: async url => { calls.push(url); return mockFetch(catalogRoutes())(url); } },
+    { signal: before.signal }), error => error instanceof SourceError && error.status === 409 && /cancelled/.test(error.message));
+  assert.deepEqual(calls, []);
+
+  const during = new AbortController();
+  const requested = [];
+  const fetcher = async (url, opts) => {
+    requested.push(url);
+    if (requested.length < 2) return mockFetch(catalogRoutes())(url);
+    during.abort();
+    throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+  };
+  await assert.rejects(crawlStaticStac("https://example.test/catalog.json", { fetch: fetcher }, { signal: during.signal }),
+    error => error instanceof SourceError && error.status === 409 && /cancelled/.test(error.message));
+  assert.equal(requested.length, 2);
+});
+
+test("a crawl keeps what it read when its own time budget runs out, and the budget can be extended", async () => {
+  const hang = async (url, opts) => {
+    if (url.endsWith("catalog.json")) return mockFetch(catalogRoutes())(url);
+    return new Promise((_, reject) => opts.signal.addEventListener("abort", () => reject(new Error("aborted"))));
+  };
+  const started = Date.now();
+  const result = await crawlStaticStac("https://example.test/catalog.json", { fetch: hang }, { timeoutMs: 25 });
+  assert.ok(Date.now() - started < 5000);
+  assert.equal(result.truncated, true);
+  assert.match(result.truncationReason, /time limit/);
+  assert.equal(result.documentsFetched, 1);
+  const budgets = [];
+  const noteBudget = async (url, opts) => { budgets.push(opts.signal.aborted); return mockFetch(catalogRoutes())(url); };
+  const full = await crawlStaticStac("https://example.test/catalog.json", { fetch: noteBudget }, { timeoutMs: 20 * 60e3 });
+  assert.equal(full.truncated, false);
+  assert.ok(budgets.length === 4 && budgets.every(aborted => aborted === false));
+});
+
+test("the root URL can be checked without crawling, with the same refusals", () => {
+  assert.equal(checkCrawlUrl("https://example.test/catalog.json"), "https://example.test/catalog.json");
+  for (const bad of ["http://example.test/catalog.json", "https://user:pass@example.test/catalog.json", "", 7, undefined,
+    "https://example.test/catalog.json?X-Amz-Signature=secret"])
+    assert.throws(() => checkCrawlUrl(bad), error => error instanceof SourceError && error.status === 400, String(bad));
+  for (const outside of ["https://localhost/catalog.json", "https://127.0.0.1/catalog.json", "https://example.test:8443/catalog.json"])
+    assert.throws(() => checkCrawlUrl(outside), error => error instanceof SourceError && [400, 422].includes(error.status), outside);
 });

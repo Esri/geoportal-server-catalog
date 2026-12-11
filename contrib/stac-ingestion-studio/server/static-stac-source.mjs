@@ -72,12 +72,26 @@ function requireVersion(value) {
     throw new SourceError(422, `STAC document has no supported "stac_version" (expected ${STAC_VERSIONS.join(" or ")}).`);
 }
 
-export async function crawlStaticStac(rootUrl, dependencies = {}) {
+function rootScope(rootUrl) {
   if (typeof rootUrl !== "string" || !rootUrl || rootUrl.length > 2000 || validateUrl(rootUrl))
     throw new SourceError(400, "Provide a stable public HTTPS STAC catalog, collection or items URL without credentials or signed parameters.");
   const scope = documentScope(rootUrl);
-  const root = scope(absoluteHref(rootUrl));
-  const signal = AbortSignal.timeout(90000);
+  return { scope, root: scope(absoluteHref(rootUrl)) };
+}
+
+/** Throws the same refusal a crawl would, without reading anything. */
+export const checkCrawlUrl = rootUrl => rootScope(rootUrl).root;
+
+const cancelled = () => new SourceError(409, "The crawl was cancelled.");
+
+/**
+ * Reads a STAC catalog, collection or API under rootUrl. A caller may pass `signal` to cancel, `timeoutMs` to change the
+ * 90-second budget (a crawl that runs out keeps what it read and reports why), and `onProgress({documents, items})`,
+ * called before each document is read and once at the end.
+ */
+export async function crawlStaticStac(rootUrl, dependencies = {}, { signal: cancel, timeoutMs = 90000, onProgress } = {}) {
+  const { scope, root } = rootScope(rootUrl);
+  const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
   const queue = [{ url: root, depth: 0 }], scheduled = new Set([root]), visited = new Set(), seenItems = new Set();
   const budget = { remaining: MAX_TOTAL_BYTES };
   const items = [];
@@ -142,6 +156,8 @@ export async function crawlStaticStac(rootUrl, dependencies = {}) {
     return !link.type || /^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/i.test(link.type);
   }
   while (queue.length && !itemCapped) {
+    if (cancel?.aborted) throw cancelled();
+    onProgress?.({ documents: documentsFetched, items: items.length });
     if (documentsFetched >= MAX_DOCUMENTS) { truncationReason = "The crawl reached its STAC document limit. Narrow the source URL."; break; }
     const task = queue.shift();
     if (task.expected && pages >= MAX_PAGES) { truncationReason = `The crawl reached its ${MAX_PAGES}-page API limit. Narrow the source URL.`; continue; }
@@ -149,6 +165,7 @@ export async function crawlStaticStac(rootUrl, dependencies = {}) {
     let fetched;
     try { fetched = await fetchDocument(task.url, scope, signal, dependencies.fetch || publicGet, budget); }
     catch (error) {
+      if (cancel?.aborted) throw cancelled();
       if (signal.aborted) { truncationReason = "The crawl reached its time limit. Narrow the source URL."; break; }
       throw error;
     }
@@ -182,6 +199,7 @@ export async function crawlStaticStac(rootUrl, dependencies = {}) {
     else if (["Catalog", "Collection"].includes(document.type)) catalogLinks(document, url, task.depth);
     else throw new SourceError(422, "Expected a STAC Catalog, Collection, Item or API items/collections page.");
   }
+  onProgress?.({ documents: documentsFetched, items: items.length });
   return { items, itemCount: items.length, documentsFetched, truncated: !!truncationReason,
     ...(truncationReason ? { truncationReason } : {}) };
 }

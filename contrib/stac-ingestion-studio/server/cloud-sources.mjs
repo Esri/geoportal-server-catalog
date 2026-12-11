@@ -1,13 +1,52 @@
-import { isObject } from "../src/domain.ts";
+import { MAX_COLLECTION_ITEMS, isObject } from "../src/domain.ts";
 import { SourceError, sourceProblem } from "./sources.mjs";
 
-export function createCloudSources({ identity, sources, targets, defaultTarget, registry, staticStac, sdma }) {
+// A background read may outlast a browser tab, so it gets far more time than the 90 seconds a waiting page is given.
+const BACKGROUND_CRAWL_MS = 20 * 60e3;
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+const hostOf = value => { try { return new URL(value).hostname; } catch { return "catalog"; } };
+const validName = name => typeof name === "string" && name.trim().length >= 1 && name.length <= 80 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name);
+
+export function createCloudSources({ identity, sources, targets, defaultTarget, registry, staticStac, sdma, jobs }) {
   let activeHarvests = 0;
-  const harvest = async read => {
+  const reserve = () => {
     if (activeHarvests >= 2) throw new SourceError(429, "Two source harvests are already running. Try again after one finishes.");
     activeHarvests++;
-    try { return await read(); } finally { activeHarvests--; }
+    let held = true;
+    return () => { if (held) { held = false; activeHarvests--; } };
   };
+  const harvest = async read => {
+    const release = reserve();
+    try { return await read(); } finally { release(); }
+  };
+  function startCatalogRead(owner, { url, name }) {
+    const release = reserve();
+    try {
+      return jobs.start({
+        owner, kind: "harvest", title: `Read STAC catalog "${name || hostOf(url)}"`, meta: { url, ...(name ? { name } : {}) },
+        async run(job) {
+          try {
+            job.event("info", "Reading the catalog…");
+            let reported = 0;
+            const result = await staticStac.crawl(url, { signal: job.signal, timeoutMs: BACKGROUND_CRAWL_MS,
+              onProgress({ documents, items }) {
+                job.progress({ done: documents, unit: "documents", note: `${plural(items, "item")} found` });
+                if (Math.floor(documents / 500) > reported) {
+                  reported = Math.floor(documents / 500);
+                  job.event("info", `Read ${plural(documents, "document")} so far; ${plural(items, "item")} found.`);
+                }
+              } });
+            if (result?.truncated && result.truncationReason) job.event("warning", result.truncationReason);
+            return result;
+          } finally { release(); }
+        },
+        describe: error => (error.status ? error : sourceProblem(error)).message,
+        summarize: result => `Found ${plural(result.itemCount, "item")} in ${plural(result.documentsFetched, "document")}.`
+          + (result.truncated && result.truncationReason ? ` ${result.truncationReason}` : "")
+          + (result.itemCount > MAX_COLLECTION_ITEMS ? ` Studio reviews up to ${MAX_COLLECTION_ITEMS} items at once; narrow the catalog or collection URL before reviewing.` : "")
+      });
+    } catch (error) { release(); throw error; }
+  }
   return async (req, res, url) => {
     const json = (status, value) => {
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -35,14 +74,31 @@ export function createCloudSources({ identity, sources, targets, defaultTarget, 
       catch { throw new SourceError(400, "Invalid source JSON."); }
       if (url.pathname === "/api/sources/registry") {
         if (!registry || !req.studioAccount?.key) throw new SourceError(503, "Account source registration is not configured.");
-        json(200, await registry.operate(req.studioAccount.key, input));
+        if (isObject(input) && input.operation === "list-all") {
+          if (Object.keys(input).length !== 1) throw new SourceError(400, "Invalid source registration request.");
+          // Checked live: a session's cached role can lag an administrator's removal.
+          await identity.authorize(req, "admin", "Only Studio administrators can see every account's registered sources.");
+          json(200, await registry.all(req.studioAccount.key));
+          return;
+        }
+        json(200, await registry.operate(req.studioAccount.key, input, { username: req.studioAccount.username }));
         return;
       }
       if (url.pathname === "/api/sources/stac-crawl") {
         if (!staticStac) throw new SourceError(503, "STAC discovery is not configured.");
-        if (!isObject(input) || input.consent !== true || Object.keys(input).some(key => !["url", "consent"].includes(key)))
+        const queued = isObject(input) && "background" in input;
+        const allowed = queued ? ["url", "consent", "background", "name"] : ["url", "consent"];
+        if (!isObject(input) || input.consent !== true || Object.keys(input).some(key => !allowed.includes(key)))
           throw new SourceError(400, "Provide the STAC source URL and explicit discovery consent only.");
-        json(200, await harvest(() => staticStac.crawl(input.url)));
+        if (!queued) {
+          json(200, await harvest(() => staticStac.crawl(input.url)));
+          return;
+        }
+        if (input.background !== true || (input.name !== undefined && !validName(input.name)))
+          throw new SourceError(400, "Provide background as true and, optionally, a catalog name of up to 80 characters on one line.");
+        if (!jobs || !req.studioAccount?.key) throw new SourceError(503, "Background reading is not available.");
+        staticStac.check?.(input.url);
+        json(202, { job: startCatalogRead(req.studioAccount.key, { url: input.url, name: input.name?.trim() }) });
         return;
       }
       if (url.pathname === "/api/sources/sdma-assets") {

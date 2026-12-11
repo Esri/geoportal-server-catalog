@@ -16,6 +16,8 @@ test("complete catalog ZIP contains a complete linked graph without publishing",
   const writes: string[] = [];
   page.on("request", request => {
     if (new URL(request.url()).pathname === "/api/sources/registry" && request.postDataJSON()?.operation === "list") return;
+    // Checking for background work only reads; it is a POST so the session's CSRF token can accompany it.
+    if (new URL(request.url()).pathname === "/api/jobs/poll") return;
     if (!["GET", "HEAD"].includes(request.method())) writes.push(request.url());
   });
   await seedCollection(page);

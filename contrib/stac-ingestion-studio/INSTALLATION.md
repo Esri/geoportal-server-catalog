@@ -8,14 +8,152 @@ This page covers configuration, native installation and recovery.
 | Deployment | Requirements |
 | --- | --- |
 | Docker | Linux containers, Compose, HTTPS reverse proxy |
-| Native | Node.js 24, npm, HTTPS reverse proxy |
+| Native | Node.js 24, npm, HTTPS reverse proxy; JDK 21 and the H2 jar for [encrypted storage](#encrypted-storage-h2) |
+| Windows | Docker Desktop with Linux containers (recommended), or native Node.js 24 with JDK 21; see [Windows](#windows) |
 | Extraction | Docker access and the locally built Linux worker image |
 | Sign-in | ArcGIS Online organization or Enterprise Portal; public OAuth client ID |
 
 Studio's ArcGIS session does not grant storage or Geoportal access.
 Use one Studio instance per writable state directory.
 
-## Optional account draft storage (H2)
+## Encrypted storage (H2)
+
+Studio keeps what it must remember on the server in an embedded H2 database
+that is encrypted at rest: Geoportal connections, cloud-storage and
+automatic-source credentials, the sign-in settings (including who administers
+Studio and who may publish), registered sources with their owners, import
+receipts, account workspace copies and the results of background work.
+The Docker image turns it on by default. A native install turns it on with
+`STUDIO_H2_DIRECTORY` and `STUDIO_H2_JAR`; without them Studio keeps its
+earlier private files and logs `Encrypted storage: off`.
+
+### How it is protected
+
+- Each value is sealed with AES-256-GCM before it reaches H2 and is bound to
+  its place in the database, so a row copied somewhere else does not open.
+  The database file is encrypted as well (`CIPHER=AES`).
+- Studio talks to H2 through an embedded helper process: there is no TCP
+  service, H2 console or JDBC URL, and no database password to manage.
+- The key is not in the database. Studio looks for it in this order:
+  1. `STUDIO_VAULT_KEY`: at least 32 random bytes as hex or base64.
+  2. `STUDIO_VAULT_KEY_FILE`: the absolute path of a small file holding the key.
+  3. Azure Key Vault through the VM's managed identity, which needs the
+     secret's *get* permission: `STUDIO_VAULT_KEY_VAULT_URL=https://<name>.vault.azure.net`,
+     optionally `STUDIO_VAULT_KEY_SECRET` (default `studio-vault-key`) and
+     `STUDIO_VAULT_KEY_CLIENT_ID` for a user-assigned identity.
+  4. Otherwise Studio generates `.studio-vault.key` next to the H2 directory
+     (`/state/.studio-vault.key` in Docker) and warns at startup. A stolen
+     database file stays unreadable, but a copy of the whole state volume
+     carries both, so use 1-3 for a real deployment.
+- `STUDIO_VAULT_REQUIRED=1` refuses to start without encrypted storage or with
+  a generated key, so a mistake cannot quietly lower the protection.
+- This protects data at rest. It does not hide anything from someone who can
+  read the running server's memory or environment, and it cannot tell that an
+  older copy of a row has been put back, so protect backups too.
+
+Generate a key once and keep it with your secrets, apart from the data and its
+backups:
+
+```sh
+node scripts/studio-vault.mjs generate-key --file /secure/path/studio-vault.key
+```
+
+Without `--file` the key is printed once instead. The file is created with mode
+`0600` and an existing file is never overwritten. Studio does not check who can read a
+key file you provide, so keep it readable only by the account that runs Studio. Back
+the key up: the data cannot be read without it and there is no recovery. Do not change
+the key of an existing database; there is no key-rotation command.
+
+### Docker
+
+The default image contains JDK 21 and checksum-pinned H2 2.4.240 and sets
+`STUDIO_H2_DIRECTORY=/state/h2` on the persistent `studio-state` volume (never
+`/assets`), so encryption needs no Compose changes. To keep the key off that
+volume, mount it as a Compose secret from a local override file and add the file
+**after** `compose.example.yaml` with `-f`:
+
+```yaml
+services:
+  studio:
+    environment:
+      STUDIO_VAULT_KEY_FILE: /run/secrets/studio_vault_key
+    secrets:
+      - studio_vault_key
+secrets:
+  studio_vault_key:
+    file: /secure/path/studio-vault.key
+```
+
+Keep `/state` a Docker **named volume**, as the example does. Studio refuses an
+H2 directory that is not private to its user, and a Windows folder bind-mounted
+there typically appears to Linux as mode `0777`.
+
+If you used the earlier `compose.workspace.yaml` override (`target: workspace-h2`,
+`STUDIO_H2_DIRECTORY: /state/workspace-h2`), it keeps working: Studio creates the
+encrypted database beside the old `workspace.*` files, moves the saved workspaces
+into it and removes the old file. Keep that override's `STUDIO_H2_DIRECTORY`
+afterwards. Removing it would point Studio at the empty `/state/h2` and your
+saved data would look gone, although it would still be in `/state/workspace-h2`.
+
+### Native install
+
+Install a trusted JDK 21 (a JRE is not enough: Studio's helper uses the
+source-file launcher). Obtain `com.h2database:h2:2.4.240` from Maven Central and
+verify the jar's SHA-256
+`29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0`.
+Set `STUDIO_H2_JAR` to its absolute path and `STUDIO_H2_DIRECTORY` to a
+dedicated absolute directory on a **local** persistent disk, outside
+`STUDIO_DIST`. Avoid network shares: H2's file locking is not reliable there.
+The parent directory must exist. Studio creates the leaf directory with mode
+`0700`; an existing directory must be owned by Studio's process user, private,
+and hold only Studio's database files. Set `JAVA_HOME` if `java` on the
+server's `PATH` is not that JDK, and provide the key (above) before the first
+start. No runtime download is performed. On Windows see [Windows](#windows).
+
+### Back up, restore and failures
+
+Stop Studio before backing up or restoring the whole H2 directory, and do not
+open it from another process while Studio is serving. Back up the key apart from
+the data: neither is useful without the other, and restoring an older copy
+brings back its older connections and receipts. A busy or unavailable database
+returns an error rather than saving somewhere less protected. A wrong key, a
+damaged database or an unusable directory stops Studio at startup with the reason.
+
+Do not unset `STUDIO_H2_DIRECTORY` to switch encryption off. Studio would start
+in its earlier file mode without the saved data (which stays untouched in H2),
+and anything saved meanwhile is not imported when you set it again.
+
+### Upgrading from an earlier release
+
+On the first start with encrypted storage, Studio reads the earlier plaintext
+stores (connections, storage keys, automatic-source credentials, MCP clients,
+source access rules, registered sources, import receipts, the imagery-link key
+and the old H2 workspace file) into encrypted storage. It reads every row back
+and compares it, and only then overwrites the old files with zeros and removes
+them. If the start is interrupted during the removal, the next start finishes it,
+and a file that cannot be removed is named in the log at every start until you
+delete it. A file holding an entry Studio could not read is kept and named in the
+log; review it and delete it. The move happens once; the old files are never read
+again afterwards.
+
+Overwriting and deleting cannot promise that earlier copies are gone from
+journaling, copy-on-write or snapshot storage, and Studio keeps no encrypted
+copy of the old files. **Snapshot the state volume before the first start.** That
+snapshot is also the way back. If it or earlier backups of the old plaintext
+files are shared more widely than the live volume, rotate the credentials in them.
+
+### What stays outside H2
+
+- The automatic-update scheduler's SQLite state (`.studio-automation/`): workflow
+  definitions, schedules and item checkpoints. Its credentials are in H2.
+- The first-time setup code, its lock and pending first-time setup requests:
+  files beside `.studio-identity.json`. That file keeps only the
+  identifying fields (ArcGIS URL, client ID, operator); who administers Studio
+  and who may publish are sealed in H2, so editing the file grants nothing.
+- Geoportal and ArcGIS sign-in sessions, and the credentials of a background
+  publish that is running: server memory only, never stored.
+
+### Account workspace copies
 
 **Save** still saves only in the browser. Account Save/Load is a separate,
 explicit action: it replaces/loads one reviewed workspace snapshot per verified
@@ -25,48 +163,20 @@ Snapshots contain Workspace v1 metadata (including source inventory/provenance
 and existing bounded preview metadata), not source imagery files. Keep tokens,
 passwords, signed asset links and secrets out of all metadata and free text.
 Limit: 8 MiB per request. There is no history or automatic conflict merge;
-the last successful explicit save wins.
+the last successful explicit save wins. Without encrypted storage the feature
+is off and says so.
 
-**Docker:** To opt in, create a local `compose.workspace.yaml` override:
+### Validation
 
-```yaml
-services:
-  studio:
-    build:
-      context: .
-      target: workspace-h2
-    environment:
-      STUDIO_H2_DIRECTORY: /state/workspace-h2
+From a source checkout, run the encrypted-database tests against a real H2 by
+pointing them at the jar (add `JAVA_HOME` if `java` is not on the `PATH`):
+
+```sh
+STUDIO_TEST_H2_JAR=/absolute/path/to/h2-2.4.240.jar npm test
 ```
 
-Add `-f compose.workspace.yaml` **after** `-f compose.example.yaml` to your
-usual Compose build/up commands. The optional target includes JDK 21 and
-checksum-pinned H2 2.4.240; the default image installs neither. The private
-database lives on the existing persistent `studio-state` volume, never `/assets`.
-
-**Native Linux/macOS:** Install a trusted JDK 21 (source-file launcher required).
-Obtain `com.h2database:h2:2.4.240` from Maven Central; verify the jar's SHA-256
-`29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0`.
-Set `STUDIO_H2_JAR` to its absolute path and `STUDIO_H2_DIRECTORY` to a
-dedicated absolute directory on a local persistent disk, outside `STUDIO_DIST`.
-Its parent must exist. Studio creates the leaf directory with mode `0700`;
-an existing directory must be owned by Studio's process user, private and
-dedicated to this database. Use Docker for Windows. Set `JAVA_HOME` if `java`
-on the server's `PATH` is not that JDK. No runtime download is performed.
-
-Studio opens/closes an embedded H2 file for each explicit operation: no TCP
-service, H2 console, database password or external JDBC URL. One operation
-runs at a time; a busy/unavailable store returns an error, never a browser
-fallback. Protect files/backups at the OS/volume level (not encrypted by Studio).
-Stop Studio before backing up/restoring the whole private H2 directory. Do not
-open it in another process while Studio is serving. Unset `STUDIO_H2_DIRECTORY`
-and restart Studio to disable account saves without deleting snapshots.
-
-For isolated validation from a source checkout, set `JAVA_HOME` and run
-`STUDIO_TEST_H2_JAR=/absolute/path/to/h2-2.4.240.jar node --test tests/workspace-drafts.test.mjs`.
-This creates and removes its own private database and synthetic Studio sessions,
-checks same-user recovery, user/org isolation, and independently queries the
-file with H2 JDBC. It never uses the configured production database.
+Without the variable those tests are reported as skipped. They create and
+remove their own private databases and never use a configured one.
 
 ## First-time sign-in
 
@@ -110,10 +220,16 @@ Choose **Verify with ArcGIS**, review the returned account, then **Finish setup*
 
 Verification alone does not save settings.
 The verified account becomes the Studio operator.
-Other active organization members can then sign in.
+Only the operator and administrators can sign in until the operator chooses a
+publisher group under **Connections → Publishers**; everyone else is refused with a
+message naming the operator. Choose the group before inviting users, and again after
+upgrading from a Studio version that let every organization member sign in; see
+[Who can sign in](README.md#who-can-sign-in).
 The operator can let others add shared Geoportal connections under
 **Connections → Administrators**; see [Who can add connections](README.md#who-can-add-connections).
-That list lives in the private `.studio-identity.json`, so it is backed up and restored with the rest of Studio's private state.
+Both settings are part of Studio's identity settings. With encrypted storage they
+are sealed in H2 (`.studio-identity.json` keeps only the identifying fields), so
+they are backed up and restored with the H2 directory and need its key.
 
 The setup code expires after 24 hours.
 Before setup is complete, rotate it with:
@@ -171,7 +287,12 @@ Normal failures also clean temporary files; process crashes may leave abandoned 
 | `STUDIO_SOURCES_CONFIG` | Worker image, limits and approved source locations |
 | `STUDIO_SOURCE_CONNECTIONS` | Saved administrator source-access rules |
 | `STUDIO_IDENTITY_CONFIG` | ArcGIS identity settings |
-| `STUDIO_GEOPORTAL_DESTINATIONS` | Saved Geoportal connections |
+| `STUDIO_GEOPORTAL_DESTINATIONS` | Saved Geoportal connections: names, HTTPS addresses and sign-in method; never passwords or tokens. Used only without encrypted storage, where it is a private JSON file; with it, connections are sealed in H2 and an existing file is moved in once |
+| `STUDIO_H2_DIRECTORY` | Turns encrypted storage on: absolute, private directory on a local disk (`/state/h2` in the Docker image) |
+| `STUDIO_H2_JAR` | Absolute path of the H2 2.4.240 driver (set in the Docker image) |
+| `JAVA_HOME` | JDK 21 used for the H2 helper; optional when `java` is on the `PATH` |
+| `STUDIO_VAULT_KEY`, `STUDIO_VAULT_KEY_FILE`, `STUDIO_VAULT_KEY_VAULT_URL` | Where the encryption key comes from, in that order; see [How it is protected](#how-it-is-protected). `STUDIO_VAULT_KEY_SECRET` and `STUDIO_VAULT_KEY_CLIENT_ID` refine the Key Vault lookup |
+| `STUDIO_VAULT_REQUIRED` | `1` refuses to start without encrypted storage or with a generated key |
 | `STUDIO_DIST` | Public application files only |
 | `STUDIO_HOST` | Listener address; native default `127.0.0.1` |
 | `PORT` | Listener port; default `5182` |
@@ -193,6 +314,34 @@ Shared Azure/S3 runtime access and automatic updates require separate deployment
 Do not enable them merely to complete initial setup.
 Browser sessions are not unattended cloud credentials.
 
+## Where connection data is kept
+
+With encrypted storage (the Docker default) everything below is sealed in H2 and
+the key is held elsewhere; see [Encrypted storage](#encrypted-storage-h2).
+Without it Studio keeps the private files named in the last column in its state
+directory (`/state` in Docker) and moves them into H2 once when you turn
+encryption on.
+
+| Data | What it holds | With encrypted storage | Without it (earlier files) |
+| --- | --- | --- | --- |
+| Geoportal connections | Name, HTTPS address and sign-in method (an ArcGIS public client ID and portal address for ArcGIS sign-in), and who added each one and when; pending requests are inert text. Passwords, tokens and client secrets are rejected. | Sealed in H2 | `.studio-geoportal-destinations.json`, plus `.authentication.json` and `.requests.json` beside it, mode `0600` |
+| Geoportal sign-in | The signed-in publisher's session | Server memory only | Server memory only |
+| Cloud-storage read keys | A user's saved SAS token, account key or S3 key, per user and source; write-only through the API | Sealed in H2 | `.studio-storage-keys.json` and `.studio-storage-keys.key` (AES-256-GCM) |
+| Automatic-source publisher credential | Written only when someone adds an automatic source: the publisher's ArcGIS refresh token, or for Basic sign-in the username and password | Sealed in H2 | `.studio-automation-credentials.json` and `.key` (`STUDIO_AUTOMATION_CREDENTIALS`) |
+| Registered sources and source access rules | Each user's registered remote sources, with their owner, and the administrator's folder grants | Sealed in H2 | `.studio-registered-sources/` and `.studio-source-connections.json` |
+| Import receipts | The result of every item in each publish | Sealed in H2, one row per item | `.studio-publish/` |
+| Background work | Progress and results of catalog reads and publishes | Sealed in H2 | Server memory only; lost on restart |
+| Account workspace copies | Reviewed workspace metadata. Credentials are rejected before saving. | Sealed in H2 | Not available |
+| Sign-in settings | ArcGIS URL, client ID, operator, administrators and publisher group | Sealed in H2; the file keeps the identifying fields only | `.studio-identity.json` |
+| MCP clients and the imagery-link signing key | Approved clients; the key that signs private image links | Sealed in H2 | `.studio-mcp-clients.json` and `.studio-imagery-links.key` |
+
+Without encrypted storage each encryption key file sits in the same volume as its
+ciphertext, so that encryption stops casual disclosure of a copied data file, not
+someone who can read the whole volume, a backup of it, or the host. With
+encrypted storage, keep the key apart from the data ([How it is
+protected](#how-it-is-protected)). In both modes restrict the volume, and remove
+an automatic source to delete its stored credential.
+
 ## Cloud storage connections
 
 Users choose Blob or S3, paste an unsigned container/folder URL or
@@ -206,12 +355,14 @@ setup. For private storage users supply the storage's own read key in the UI
 key, or an S3 access key ID and secret. Prefer a container-scoped, read-only,
 expiring SAS or a read-only IAM user limited to the bucket/prefix.
 
-Keys are stored per user and container/bucket in `.studio-storage-keys.json`
-(AES-256-GCM) with its key file `.studio-storage-keys.key` (mode 600) in the server
-working directory (`/state` in Docker), or `STUDIO_STORAGE_KEYS` to relocate them.
-Both live in the same volume, so this prevents casual disclosure of the JSON file,
-not host compromise; back up and protect the volume accordingly. Remove a saved key
-with `POST /api/sources/forget-key` (`{kind, location}`) or by deleting the files.
+Keys are stored per user and container/bucket and sealed in encrypted storage
+(H2); see [Where connection data is kept](#where-connection-data-is-kept). Without
+encrypted storage they are in `.studio-storage-keys.json` (AES-256-GCM) with its key
+file `.studio-storage-keys.key` (mode 600) in the server working directory (`/state`
+in Docker), or `STUDIO_STORAGE_KEYS` to relocate them. Those two files live in the
+same volume, so that mode prevents casual disclosure of the JSON file, not host
+compromise; back up and protect the volume accordingly. Remove a saved key
+with `POST /api/sources/forget-key` (`{kind, location}`) or, in file mode, by deleting the files.
 
 Runtime identities are opt-in: `STUDIO_AZURE_MANAGED_IDENTITY=true` adds the managed
 identity (probe bounded to about 8 seconds), and `STUDIO_AWS_RUNTIME_CREDENTIALS=true`
@@ -424,9 +575,22 @@ Prepare `sources.local.json` and build the worker before enabling extraction.
 For a source checkout, run `npm ci` and `npm run build:check` first.
 Then set `STUDIO_DIST=.validation-dist` before `npm start`.
 
+Turn on [encrypted storage](#encrypted-storage-h2) before the first start (the
+Docker image already has it). On macOS or Linux, with the parent directories
+already created:
+
+```sh
+node scripts/studio-vault.mjs generate-key --file /secure/path/studio-vault.key
+export JAVA_HOME=/path/to/jdk-21 STUDIO_H2_JAR=/path/to/h2-2.4.240.jar \
+  STUDIO_H2_DIRECTORY=/var/lib/studio/h2 STUDIO_VAULT_KEY_FILE=/secure/path/studio-vault.key \
+  STUDIO_VAULT_REQUIRED=1
+```
+
+Windows PowerShell equivalents are in [Windows](#windows).
+
 Run from the same working directory each time.
 Use a service manager for production.
-Protect private state with filesystem permissions; on Windows, use a restricted ACL.
+Protect private state with filesystem permissions; on Windows, use a restricted ACL ([Windows](#windows)).
 Keep all settings outside the public directory.
 
 ### Local HTTPS setup
@@ -467,10 +631,118 @@ installation. If the certificate is not trusted or the connection fails, fix
 the HTTPS listener before entering a code. Do not use the test runner's temporary
 identity file for a persistent installation.
 
+## Windows
+
+Studio has been run on macOS and in Linux containers. **It has not been run on
+Windows.** Verified: the drive and UNC folder rules (tested through Node's
+`path.win32`), how the encrypted-storage helper reads Windows drive and UNC paths
+(checked with a Linux JDK) and the LF-only checkout. Not verified: the Windows
+shutdown signals, the Docker Desktop mounts, the extraction worker and the permission
+steps below. The Windows CI job checks dependency installation, TypeScript and the
+production build; it does not exercise the native runtime. Plan a Windows acceptance
+run before relying on it.
+
+### Docker Desktop (recommended)
+
+Install Docker Desktop with the WSL2 backend and Linux containers, and run the
+commands in this guide from a WSL2 shell: they use `sh` syntax (`\` line
+continuations, `cp`, `VAR=value command`) and Linux paths. A Windows folder such as
+`C:\Imagery` appears there as `/mnt/c/Imagery`, which is the value to give
+`STUDIO_IMAGERY_DIRECTORY` in `studio.env`. Keep `/state` a named volume, as
+`compose.example.yaml` does: encrypted storage refuses a directory that is not
+private to its user, and a Windows folder bind-mounted into the container typically
+looks writable by everyone.
+
+### Native Windows
+
+Install Node.js 24 and a JDK 21, download the H2 jar and compare its hash with the one
+in [Native install](#native-install):
+
+```powershell
+(Get-FileHash -Algorithm SHA256 C:\Studio\h2-2.4.240.jar).Hash
+```
+
+Windows has no file mode bits, so Studio skips its owner and mode checks for the
+database directory and a generated key file, and never checks the permissions of a key
+file you provide. **You must secure them.** `%LOCALAPPDATA%\Studio` is already limited
+to your account, SYSTEM and administrators. For another location, remove the inherited
+permissions. This is an example that has not been run here; a folder created directly
+under `C:\` typically lets every signed-in user change its files:
+
+```powershell
+New-Item -ItemType Directory D:\Studio
+icacls D:\Studio /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+```
+
+Then, in the PowerShell session that starts Studio (or in your service's settings):
+
+```powershell
+$state = "$env:LOCALAPPDATA\Studio"
+New-Item -ItemType Directory -Force $state | Out-Null
+node scripts\studio-vault.mjs generate-key --file "$state\studio-vault.key"
+$env:JAVA_HOME = "C:\path\to\jdk-21"
+$env:STUDIO_H2_JAR = "C:\Studio\h2-2.4.240.jar"
+$env:STUDIO_H2_DIRECTORY = "$state\h2"
+$env:STUDIO_VAULT_KEY_FILE = "$state\studio-vault.key"
+$env:STUDIO_VAULT_REQUIRED = "1"
+$env:STUDIO_PUBLIC_ORIGIN = "https://studio.example.org"
+npm start
+```
+
+`generate-key` never overwrites an existing file, so repeating it is safe. Back the key
+up as described in [How it is protected](#how-it-is-protected). Extraction needs
+Docker Desktop running, because Studio starts its Linux worker through the `docker`
+command.
+
+Other commands in this guide translate as follows: `VAR=value command` becomes
+`$env:VAR = "value"` on its own line, a trailing `\` becomes a backtick, `cp` becomes
+`Copy-Item`, and `curl` becomes `curl.exe` (PowerShell's `curl` may be an alias for
+`Invoke-WebRequest`).
+
+### Folders and shares
+
+A server folder's `location` is an absolute path on the Windows machine. In JSON,
+double every backslash: `"C:\\Imagery"` and `"\\\\nas\\share\\imagery"` for
+`\\nas\share\imagery`.
+
+- Write `C:\Imagery` or `\\server\share\folder` exactly, with no trailing backslash,
+  `..`, forward slashes or `\\?\` / `\\.\` prefix. A bare share (`\\server\share`)
+  is not accepted; choose a folder inside it.
+- Letter case does not matter: Studio compares the path with the name Windows reports
+  for the folder, ignoring case.
+- Use the folder's full name rather than an 8.3 short name such as `PROGRA~1`, and a
+  UNC path rather than a mapped drive letter. Studio refuses a path that Windows
+  reports under a different name, and refuses junctions and symbolic links.
+- Mount shares before starting Studio and make sure the account that runs Studio can
+  read them. Mapped drive letters belong to a sign-in session and are not available to
+  a service account.
+
+### Stopping Studio
+
+Stop Studio with Ctrl+C or Ctrl+Break in its console, or by closing the console
+window; it then closes the encrypted database cleanly. Windows ends the process about
+ten seconds after its console closes. If Studio is killed instead (Task Manager,
+`Stop-Process -Force`), the database helper still closes the database when Studio
+disappears, and the next start recovers: background work that was running is shown as
+interrupted.
+
+### Tests and packaging
+
+Run `npm test` in WSL2 or in Docker. The suite relies on POSIX file modes, symbolic
+links, `getuid` and signals, so a native Windows run is not supported. Create the
+release package (`node scripts/package.mjs`) on macOS, Linux or WSL2 and extract it on
+the Windows host into a new private directory. The repository checks out with LF line
+endings on every platform (`.gitattributes`), so a Windows clone does not rewrite
+fixtures, hashes or the Dockerfile.
+
 ## Upgrades and rollback
 
-1. Finish active imports and extractions. Save browser drafts.
-2. Back up private state and keep the current runtime.
+1. Finish active imports and extractions. Save browser drafts. A background
+   catalog read or publish that is still running is lost when Studio restarts and
+   shows as interrupted afterwards.
+2. Back up private state and keep the current runtime. With encrypted storage, stop
+   Studio first, snapshot the state volume or copy the whole H2 directory, and keep
+   the key (`STUDIO_VAULT_KEY*`) safe in a separate place.
 3. Build the replacement and test it on a separate loopback port.
 4. Retain old public assets and published thumbnails for existing links.
 5. Switch only Studio. Verify HTTPS, sign-in state, assets and source reads.
@@ -502,10 +774,15 @@ by source validation.
 
 A clean installation uses new state.
 It does not delete original imagery or external Geoportal records.
-Reconfigure sign-in and connections afterward.
+Reconfigure sign-in and connections afterward. Encrypted storage cannot be reopened
+with a different key, so a new key means a new, empty H2 directory.
 
 To roll back, stop the replacement and restart the retained runtime with its matching state.
 Review new work before switching state. Never merge identity files.
+The first start with encrypted storage moves an earlier release's plaintext files
+into H2 and removes them ([Upgrading from an earlier release](#upgrading-from-an-earlier-release)),
+so going back to that release means restoring the state snapshot taken before that
+start; anything saved after it is not in the snapshot.
 Do not delete old deployments until user acceptance is complete.
 
 ## Troubleshooting
@@ -547,9 +824,16 @@ changing collection/item IDs or checking an existing import receipt.
 | Worker unavailable | Check Docker access and the configured local image |
 | Source account denied | Review the exact Geoportal username and destination rule |
 | Import needs a configured Geoportal | Use **Choose publishing destination** to select a configured connection; administrators can add missing connections. Source access settings do not approve publishing destinations. Offline exports remain available. |
+| Item is outside the existing collection extent or time interval | The item is skipped. Correct it, or tick **Widen the collection** in the same approval dialog if the new area and dates are intended; Studio then widens the collection and publishes in one step. See [Publishing to a Geoportal collection](docs/PUBLISHING.md) |
 | Image links fail | Verify the asset host separately; mounting does not publish files |
 | Setup code expired | Rotate the code before completing setup |
-| Windows path rejected | Use an absolute drive/UNC path; Docker needs its container path |
+| `Encrypted storage: off` at startup | Set `STUDIO_H2_DIRECTORY` and `STUDIO_H2_JAR` (the Docker image sets both) and restart; see [Encrypted storage](#encrypted-storage-h2) |
+| Studio stops with "The vault key does not open the vault database" | Restore the key that created the database. Studio will not replace it, because that would hide the stored data |
+| "Another process is using the Studio vault database" | Stop the other Studio, or give each Studio its own state volume |
+| "The vault database process could not start" | Check `JAVA_HOME` (JDK 21, not a JRE) and the absolute `STUDIO_H2_JAR` path |
+| "`STUDIO_H2_DIRECTORY` is not usable" | Read the reason that follows: the path must be absolute, local, private to Studio's user, outside `STUDIO_DIST`, with an existing parent |
+| "Studio is limited to members of its publisher group" | The operator adds the account to the chosen ArcGIS group, or chooses one under **Connections → Publishers** |
+| Windows path rejected | Use the full path as Windows reports it, `C:\Imagery` or `\\server\share\folder`, with doubled backslashes in JSON; see [Windows](#windows). Docker needs its container path |
 
-macOS and Linux/Docker have been exercised.
-Windows drive/UNC contracts are tested, but native Windows acceptance is still required.
+macOS and Linux/Docker have been exercised. Windows has not been run end to end; see
+[Windows](#windows) for what is and is not verified.

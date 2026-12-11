@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
+import { fileDocument } from "./document-store.mjs";
 
 const resourcePath = "/api/mcp";
 const scope = "studio:automation";
@@ -61,9 +61,9 @@ async function readJson(req) {
   catch { throw Object.assign(new Error("Invalid JSON request."), { status: 400 }); }
 }
 
-export function createMcpOAuth({ identity, publicOrigin, publicAppUrl, clientFile = resolve(".studio-mcp-clients.json"), now = Date.now }) {
+export function createMcpOAuth({ identity, publicOrigin, publicAppUrl, clientFile = resolve(".studio-mcp-clients.json"), store, now = Date.now }) {
   const clients = new Map(), requests = new Map(), codes = new Map(), tokens = new Map(), attempts = new Map();
-  const file = resolve(clientFile);
+  const document = store || fileDocument(resolve(clientFile), { newline: true });
   const appUrl = new URL(publicAppUrl || `${publicOrigin}/`);
   if (appUrl.origin !== publicOrigin || appUrl.protocol !== "https:" || appUrl.search || appUrl.hash
     || !appUrl.pathname.startsWith("/") || appUrl.pathname.includes("//"))
@@ -79,17 +79,14 @@ export function createMcpOAuth({ identity, publicOrigin, publicAppUrl, clientFil
 
   async function load() {
     if (!loading) loading = (async () => {
-      try {
-        const saved = JSON.parse(await readFile(file, "utf8"));
-        if (saved.version !== 1 || !Array.isArray(saved.clients) || saved.clients.length > 1000)
-          throw new Error("Invalid MCP OAuth client registry.");
-        for (const raw of saved.clients) {
-          const client = validateClient(raw);
-          if (clients.has(client.client_id)) throw new Error("Duplicate MCP OAuth client.");
-          clients.set(client.client_id, client);
-        }
-      } catch (error) {
-        if (error.code !== "ENOENT") throw error;
+      const saved = await document.read();
+      if (saved === undefined) return;
+      if (saved?.version !== 1 || !Array.isArray(saved.clients) || saved.clients.length > 1000)
+        throw new Error("Invalid MCP OAuth client registry.");
+      for (const raw of saved.clients) {
+        const client = validateClient(raw);
+        if (clients.has(client.client_id)) throw new Error("Duplicate MCP OAuth client.");
+        clients.set(client.client_id, client);
       }
     })();
     return loading;
@@ -98,15 +95,7 @@ export function createMcpOAuth({ identity, publicOrigin, publicAppUrl, clientFil
   async function saveClients() {
     await load();
     while (writing) await writing;
-    writing = (async () => {
-      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-      const temporary = `${file}.${random()}.tmp`;
-      try {
-        await writeFile(temporary, JSON.stringify({ version: 1, clients: [...clients.values()] }) + "\n",
-          { flag: "wx", mode: 0o600 });
-        await rename(temporary, file);
-      } finally { await rm(temporary, { force: true }); }
-    })();
+    writing = document.write({ version: 1, clients: [...clients.values()] });
     try { await writing; } finally { writing = null; }
   }
 

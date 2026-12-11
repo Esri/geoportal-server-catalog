@@ -479,6 +479,12 @@
                 <calcite-notice open kind="warning" width="full"><span id="publisher-access-warning" slot="message">Metadata, links and previews may be public. Assets keep their original links, and private storage may not open for Geoportal viewers.</span></calcite-notice>
                 <calcite-block heading="Publication details" expandable><p id="publisher-plan-details"></p></calcite-block>
                 <div id="publisher-exceptions" hidden><h4>Items that need attention</h4><ul id="publisher-exception-list"></ul></div>
+                <div id="publisher-widen" role="group" aria-labelledby="publisher-widen-heading" hidden>
+                  <h4 id="publisher-widen-heading">Widen the collection's extent?</h4>
+                  <p id="publisher-widen-summary"></p>
+                  <p id="publisher-widen-change"></p>
+                  <calcite-label layout="inline"><calcite-checkbox id="publisher-widen-consent" scale="l"></calcite-checkbox><span id="publisher-widen-consent-summary"></span></calcite-label>
+                </div>
                 <p>New items will belong to the verified publisher. Existing items are skipped unless you select them for overwrite.</p>
                 <div id="publisher-source-thumbnail-confirmation" hidden>
                   <calcite-label layout="inline"><calcite-checkbox id="publisher-source-thumbnail-consent" scale="l"></calcite-checkbox><span id="publisher-write-consent-summary"></span></calcite-label>
@@ -571,6 +577,7 @@
           <p id="connections-empty" class="micro" hidden>No Geoportal connections yet. Add one to get started.</p>
           <div id="connection-account" hidden>
             <p id="connection-account-destination" class="micro"></p>
+            <p id="connection-account-owner" class="micro"></p>
             <p id="connection-account-status" role="status"></p>
             <calcite-link id="resources-open-geoportal" target="_blank" rel="noopener noreferrer" hidden>Open Geoportal</calcite-link>
             <calcite-button id="account-menu" appearance="outline" icon-start="user" scale="l" width="full" label="Sign in to Geoportal"><span id="account-label">Sign in to Geoportal</span></calcite-button>
@@ -593,6 +600,18 @@
               <calcite-button id="proposal-send" appearance="outline" scale="l">Send request</calcite-button>
             </calcite-block>
           </div>
+          <calcite-block id="connection-publishers" heading="Publishers" expandable hidden>
+            <div class="administrator-fields">
+              <p class="micro">Members of this group, the administrators and you can sign in. With no group, only you and administrators can.</p>
+              <calcite-combobox id="publishers-group" label="Publisher group" label-text="Publisher group" selection-mode="single-persist" clear-disabled scale="l" overlay-positioning="fixed">
+                <calcite-combobox-item value="none" heading="No group" selected></calcite-combobox-item>
+              </calcite-combobox>
+              <p class="micro">Choose a group whose membership you control. People removed from it are signed out within a minute.</p>
+              <calcite-label layout="inline"><calcite-checkbox id="publishers-consent" scale="l"></calcite-checkbox>I confirm everyone in this group can sign in to Studio and publish to Geoportal.</calcite-label>
+              <calcite-button id="publishers-save" scale="l" disabled>Save publisher group</calcite-button>
+              <p id="publishers-status" class="micro" role="status"></p>
+            </div>
+          </calcite-block>
           <calcite-block id="connection-administrators" heading="Administrators" expandable hidden>
             <div class="administrator-fields">
               <p class="micro">Administrators add and edit Geoportal connections for everyone. They cannot change this list or folder access.</p>
@@ -605,6 +624,14 @@
               <calcite-label layout="inline"><calcite-checkbox id="administrators-consent" scale="l"></calcite-checkbox>I confirm these people can add and edit connections for everyone using Studio.</calcite-label>
               <calcite-button id="administrators-save" scale="l" disabled>Save administrators</calcite-button>
               <p id="administrators-status" class="micro" role="status"></p>
+            </div>
+          </calcite-block>
+          <calcite-block id="connection-sources" heading="All sources" expandable hidden>
+            <div class="administrator-fields">
+              <p class="micro">Read-only list of every saved source and its owner. Publishers see only their own; keys are never shown.</p>
+              <calcite-button id="all-sources-refresh" appearance="outline" scale="l">Refresh</calcite-button>
+              <p id="all-sources-status" class="micro" role="status"></p>
+              <ul id="all-sources-list" class="all-sources" aria-label="Sources saved by every Studio account"></ul>
             </div>
           </calcite-block>
           <p id="connection-request-status" class="micro" role="status"></p>
@@ -625,6 +652,12 @@
       <section id="activity-log-dialog" class="sidebar-body" aria-label="Log" aria-describedby="activity-log-hint" hidden>
         <h2>Activity log</h2>
         <p id="activity-log-hint" class="micro">Studio activity in this tab, newest first. Clears on sign-out. Links never include query strings or credentials.</p>
+        <section id="background-work" aria-labelledby="background-work-title" hidden>
+          <h3 id="background-work-title">Background work</h3>
+          <ul id="background-jobs" class="job-list"></ul>
+          <p id="background-work-more" class="micro" hidden></p>
+          <p id="background-work-status" class="micro" role="status"></p>
+        </section>
         <calcite-label layout="inline"><calcite-checkbox id="activity-log-problems" scale="l"></calcite-checkbox>Problems only</calcite-label>
         <div class="sidebar-log-actions">
           <calcite-button id="activity-log-clear" appearance="outline" kind="neutral">Clear log</calcite-button>

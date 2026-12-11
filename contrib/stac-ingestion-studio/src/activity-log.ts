@@ -74,15 +74,21 @@ export function redact(text: string): string {
     .replace(/\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|account[_-]?key|signature|sig)\b("?\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi, "$1$2[redacted]");
 }
 
-export function logActivity(level: ActivityLevel, area: string, message: string): void {
+export function logActivity(level: ActivityLevel, area: string, message: string, at?: number): void {
   const text = bounded(redact(message), MAX_MESSAGE);
   if (!text) return;
   const current = load();
   const label = bounded(area, 40) || "Studio";
-  const last = current.entries.at(-1);
-  if (last && last.level === level && last.area === label && last.message === text) return;
+  // A step reported later, such as a background job's own history, keeps the time it really happened.
+  const now = Date.now();
+  const reported = typeof at === "number" && Number.isFinite(at) ? Math.min(at, now) : undefined;
+  const time = reported ?? now;
+  let index = current.entries.length;
+  while (reported !== undefined && index > 0 && current.entries[index - 1].at > time) index--;
+  const previous = current.entries[index - 1];
+  if (previous && previous.level === level && previous.area === label && previous.message === text) return;
   current.seq += 1;
-  current.entries.push({ seq: current.seq, at: Date.now(), level, area: label, message: text });
+  current.entries.splice(index, 0, { seq: current.seq, at: time, level, area: label, message: text });
   if (current.entries.length > MAX_ENTRIES) current.entries.splice(0, current.entries.length - MAX_ENTRIES);
   save();
   changed();

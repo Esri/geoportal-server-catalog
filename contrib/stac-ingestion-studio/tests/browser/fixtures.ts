@@ -34,6 +34,7 @@ export const test = base.extend<{ studioIdentityFixture: void }>({
       } }));
       await page.route("**/api/geoportal/*/session", route => route.fulfill({ json: { signedIn: false } }));
       await page.route("**/api/blob/config", route => route.fulfill({ json: { enabled: false } }));
+      await page.route("**/api/jobs/poll", route => route.fulfill({ json: { jobs: [] } }));
       await page.route("**/api/sources/connections", route => route.fulfill({ json: { connections: [] } }));
       let registrations: { id: string; kind: string; location: string }[] = [];
       await page.route("**/api/sources/registry", route => {

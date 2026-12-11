@@ -1,0 +1,32 @@
+name: Windows checks
+
+on:
+  push:
+    paths:
+      - "contrib/stac-ingestion-studio/**"
+      - ".github/workflows/stac-ingestion-studio-windows.yml"
+  pull_request:
+    paths:
+      - "contrib/stac-ingestion-studio/**"
+      - ".github/workflows/stac-ingestion-studio-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: contrib/stac-ingestion-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: contrib/stac-ingestion-studio/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:check

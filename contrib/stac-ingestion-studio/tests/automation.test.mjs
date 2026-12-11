@@ -54,6 +54,13 @@ test("automatic sources need approval, independent runtime credentials and match
   f.advance(); await f.engine.tick();
   assert.equal(f.writes.length, 1);
 });
+test("an automatic source's collection is reported as covered whoever owns the source, and only for its own destination", async t => {
+  const f = await fixture(t);
+  assert.deepEqual(f.engine.status("outsider", "local"), [], "status lists only the account's own sources");
+  assert.equal(f.engine.covers("local", "automatic-pilot"), true);
+  assert.equal(f.engine.covers("local", "another-collection"), false);
+  assert.equal(f.engine.covers("elsewhere", "automatic-pilot"), false);
+});
 test("new folders/late records appear, restart deduplicates, changed products require review and removals never delete", async t => {
   const f = await fixture(t);
   f.records = [record()];

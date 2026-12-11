@@ -10,49 +10,73 @@ import { createWorkspaceDrafts } from "./server/workspace-drafts.mjs";
 import { createThumbnails } from "./server/thumbnails.mjs";
 import { AutomationError, createAutomation, loadAutomationConfig } from "./server/automation.mjs";
 import { createSyncDiscovery } from "./server/sync-sources.mjs";
-import { createStudioIdentity, identityFile, initializeIdentitySetup } from "./server/studio-identity.mjs";
+import { createStudioIdentity, identityFile, initializeIdentitySetup, migrateIdentityConfiguration } from "./server/studio-identity.mjs";
 import { createSourceSetup } from "./server/source-setup.mjs";
 import { createCloudSources } from "./server/cloud-sources.mjs";
-import { crawlStaticStac } from "./server/static-stac-source.mjs";
+import { crawlStaticStac, checkCrawlUrl } from "./server/static-stac-source.mjs";
 import { createSdmaSource } from "./server/sdma-source.mjs";
 import { createStorageKeys } from "./server/storage-keys.mjs";
-import { createSourceRegistry } from "./server/source-registry.mjs";
+import { createSourceRegistry, vaultRegistryStore } from "./server/source-registry.mjs";
 import { createImageryLinks } from "./server/imagery-links.mjs";
 import { createGeoportalAssets, loadAssetBridge } from "./server/geoportal-assets.mjs";
 import { createAutomationApi } from "./server/automation-api.mjs";
+import { openConfiguredVault } from "./server/vault.mjs";
+import { migrateLegacyStorage } from "./server/vault-migrate.mjs";
+import { vaultDocument, vaultSecret } from "./server/document-store.mjs";
+import { vaultReceipts } from "./server/receipt-store.mjs";
+import { createJobs } from "./server/jobs.mjs";
+import { createJobsApi } from "./server/jobs-api.mjs";
 
 const moduleDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.env.STUDIO_DIST || "dist");
+// With STUDIO_H2_DIRECTORY set, every saved connection, key, receipt and draft lives in the encrypted H2 vault, and
+// anything an earlier release left in plaintext files is moved in once. Without it Studio keeps its private-file mode.
+const vault = await openConfiguredVault({ publicDirectory: root, log: message => console.log(message) });
+if (vault) {
+  await migrateLegacyStorage({ vault, log: message => console.log(message) });
+  await migrateIdentityConfiguration(identityFile(), vault);
+  const { keySource, keySeparated } = vault.status();
+  console.log(`Encrypted storage: on (key from ${keySource}${keySeparated ? "" : "; stored beside the data, so move it before relying on it"}).`);
+} else
+  console.log("Encrypted storage: off. Set STUDIO_H2_DIRECTORY and STUDIO_H2_JAR to keep connections, keys and drafts in an encrypted H2 database.");
 const blob = createBlobBackend(await loadBlobConfig());
-const geoportalConfig = await loadGeoportalConfig();
-const identitySetup = await initializeIdentitySetup(identityFile(), { publicDirectory: root });
+const geoportalConfig = await loadGeoportalConfig(process.env, { vault });
+const identitySetup = await initializeIdentitySetup(identityFile(), { publicDirectory: root, vault });
 if (!identitySetup.configured)
   console.log(`Initial configuration: retrieve the setup code privately from ${identitySetup.codeFile}; it expires at ${identitySetup.expiresAt}.`);
 const studioIdentity = createStudioIdentity({ file: identityFile(),
   publicOrigin: process.env.STUDIO_PUBLIC_ORIGIN || geoportalConfig?.publicOrigin,
-  publicAppUrl: process.env.STUDIO_PUBLIC_APP_URL });
+  publicAppUrl: process.env.STUDIO_PUBLIC_APP_URL }, { vault });
 const sourceConfig = await loadSourceConfig();
 if (sourceConfig && (!geoportalConfig || sourceConfig.roots.some(root => !geoportalConfig.targets.some(target => target.id === root.targetId))))
   throw new Error("Source access requires matching configured Geoportal destinations.");
 const thumbnails = geoportalConfig ? createThumbnails(geoportalConfig.publicOrigin) : null;
-const sources = createSources(sourceConfig, { thumbnails, keys: sourceConfig ? await createStorageKeys() : null });
+const sources = createSources(sourceConfig, { thumbnails,
+  keys: sourceConfig ? await createStorageKeys(undefined, vault ? { vault, namespace: "storage_keys" } : {}) : null });
 const sourceSetup = await createSourceSetup(sourceConfig, {
   sources, identity: studioIdentity, targets: () => geoportalConfig?.targets || [],
-  file: resolve(process.env.STUDIO_SOURCE_CONNECTIONS || ".studio-source-connections.json"), publicDirectory: root
+  file: resolve(process.env.STUDIO_SOURCE_CONNECTIONS || ".studio-source-connections.json"), publicDirectory: root,
+  ...(vault ? { store: vaultDocument(vault, "source_connections") } : {})
 });
 const services = { sources, thumbnails, studioIdentity };
-const cloudSources = createCloudSources({ identity: studioIdentity, sources,
-  registry: createSourceRegistry(), staticStac: { crawl: crawlStaticStac },
+// Harvests and publishes report here so they keep running, and stay visible in the Log, when the page is closed.
+const jobs = await createJobs({ vault, log: message => console.log(message) });
+const cloudSources = createCloudSources({ identity: studioIdentity, sources, jobs,
+  registry: createSourceRegistry(undefined, vault ? { store: vaultRegistryStore(vault) } : {}),
+  staticStac: { crawl: (url, options) => crawlStaticStac(url, {}, options), check: checkCrawlUrl },
   sdma: createSdmaSource(process.env.STUDIO_SDMA_SOURCES),
   targets: () => geoportalConfig?.targets || [], defaultTarget: () => geoportalConfig?.defaultTarget || "" });
-const geoportal = createGeoportalBackend(geoportalConfig, services);
+const jobsApi = createJobsApi({ identity: studioIdentity, jobs });
+const geoportal = createGeoportalBackend(geoportalConfig, { ...services, jobs, ...(vault ? { receipts: vaultReceipts(vault) } : {}) });
 const automationApi = createAutomationApi({ identity: studioIdentity, geoportal, cloudSources,
   publicOrigin: process.env.STUDIO_PUBLIC_ORIGIN || geoportalConfig?.publicOrigin,
   publicAppUrl: process.env.STUDIO_PUBLIC_APP_URL,
-  mcpClientFile: resolve(process.env.STUDIO_MCP_CLIENTS || ".studio-mcp-clients.json") });
+  mcpClientFile: resolve(process.env.STUDIO_MCP_CLIENTS || ".studio-mcp-clients.json"),
+  ...(vault ? { mcpStore: vaultDocument(vault, "mcp_clients") } : {}) });
 const assetBridge = createGeoportalAssets(await loadAssetBridge(geoportalConfig?.targets || []));
 const imageryLinks = geoportalConfig ? await createImageryLinks({ origin: geoportalConfig.publicOrigin, sources,
-  identity: studioIdentity, bridge: assetBridge, targetOrigin: id => geoportal.targetOrigin(id) }) : null;
+  identity: studioIdentity, bridge: assetBridge, targetOrigin: id => geoportal.targetOrigin(id),
+  ...(vault ? { secret: await vaultSecret(vault, "imagery_links", "signing_key") } : {}) }) : null;
 services.imageryLinks = imageryLinks;
 const automation = await createAutomation(await loadAutomationConfig(geoportalConfig?.targets || []), {
   discover: createSyncDiscovery(sources),
@@ -60,7 +84,8 @@ const automation = await createAutomation(await loadAutomationConfig(geoportalCo
   publish: (workflow, item, id, auth) => geoportal.automaticPublish(workflow, item, id, auth),
   reconcile: (workflow, id, auth) => geoportal.automaticReconcile(workflow, id, auth),
   ...(geoportalConfig && sourceConfig ? {
-    secrets: await createStorageKeys(resolve(process.env.STUDIO_AUTOMATION_CREDENTIALS || ".studio-automation-credentials.json")),
+    secrets: await createStorageKeys(resolve(process.env.STUDIO_AUTOMATION_CREDENTIALS || ".studio-automation-credentials.json"),
+      vault ? { vault, namespace: "automation_credentials" } : {}),
     credential: (workflow, stored) => geoportal.automaticCredential(workflow, stored),
     validateSource: async workflow => {
       try {
@@ -75,7 +100,7 @@ const automation = await createAutomation(await loadAutomationConfig(geoportalCo
 });
 services.automation = automation;
 automation?.start();
-const workspaceDrafts = createWorkspaceDrafts({ identity: studioIdentity, publicDirectory: root });
+const workspaceDrafts = createWorkspaceDrafts({ identity: studioIdentity, vault });
 const serveStatic = createStaticHandler(root, geoportal.assetOrigins);
 const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -117,6 +142,7 @@ const server = createServer(async (req, res) => {
   if (path.startsWith("/api/geoportal/")) { await geoportal.handle(req, res, url); return; }
   if (path.startsWith("/api/source-setup/")) { await sourceSetup.handle(req, res, url); return; }
   if (path.startsWith("/api/sources/")) { await cloudSources(req, res, url); return; }
+  if (path.startsWith("/api/jobs/")) { await jobsApi(req, res, url); return; }
   if (path.startsWith("/api/blob/")) {
     if (!["GET", "HEAD"].includes(req.method)) { res.writeHead(405, { Allow: "GET, HEAD" }); res.end(); return; }
     await blob.handle(req, res, url); return;
@@ -140,7 +166,18 @@ async function shutdown() {
       process.exitCode = 1;
     }
     automationApi.close();
+    try { await jobs.close(); }
+    catch (closeError) {
+      console.error("Background job shutdown failed:", closeError.name);
+      process.exitCode = 1;
+    }
+    try { await vault?.close(); }
+    catch (closeError) {
+      console.error("Encrypted storage shutdown failed:", closeError.name);
+      process.exitCode = 1;
+    }
   });
 }
-process.once("SIGTERM", () => { void shutdown(); });
-process.once("SIGINT", () => { void shutdown(); });
+// Windows never delivers SIGTERM: Ctrl+Break arrives as SIGBREAK and closing the console as SIGHUP (killed ~10 s later).
+for (const signal of process.platform === "win32" ? ["SIGTERM", "SIGINT", "SIGBREAK", "SIGHUP"] : ["SIGTERM", "SIGINT"])
+  process.once(signal, () => { void shutdown(); });

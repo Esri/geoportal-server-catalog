@@ -1,7 +1,8 @@
 import { geoportalConfigurationUnavailable } from "./geoportal-config.ts";
 import { setStudioExpiryHandler, studioFetch } from "./studio-api.ts";
 
-export type StudioSession = { configured: boolean; signedIn: boolean; isOwner?: boolean; isAdmin?: boolean; username?: string;
+export type StudioRole = "operator" | "administrator" | "publisher";
+export type StudioSession = { configured: boolean; signedIn: boolean; isOwner?: boolean; isAdmin?: boolean; role?: StudioRole; username?: string;
   csrf?: string; portalUrl?: string; clientId?: string; callbackUrl?: string; geoportalCallbackUrl?: string; expiresAt?: string;
   publicOrigin?: string; automationSchemaUrl?: string; openApiUrl?: string; apiExplorerUrl?: string; mcpUrl?: string;
   protectedResourceUrl?: string; authorizationServerUrl?: string;
@@ -76,7 +77,7 @@ export async function initializeStudioIdentity(): Promise<void> {
       element(id, "calcite-button").hidden = assetMode;
     signOut.hidden = !session.signedIn;
     signOut.disabled = busy || workflowBusy;
-    signOut.title = session.username ? `Signed in to ArcGIS as ${session.username}` : "";
+    signOut.title = session.username ? `Signed in to ArcGIS as ${session.username}${session.role ? ` (${session.role})` : ""}` : "";
     form.hidden = wrongOrigin || session.configured || !session.setupUnlocked;
     unlock.hidden = wrongOrigin || session.configured || session.setupUnlocked === true || session.setupReady === undefined;
     code.disabled = busy || unlock.hidden;
@@ -97,7 +98,7 @@ export async function initializeStudioIdentity(): Promise<void> {
     element("studio-provider", "p").textContent = wrongOrigin
       ? `This page is on ${location.origin}. Open Studio through its HTTPS proxy at ${session.publicOrigin}. If it won't open, ask the operator to check the proxy and its certificate.`
       : session.configured
-      ? session.operatorSetupRequired ? "Sign in as the operator to finish configuration." : "Use your ArcGIS organization account."
+      ? session.operatorSetupRequired ? "Sign in as the operator to finish configuration." : "Use your ArcGIS organization account. Studio is open to its publisher group and administrators."
       : session.setupUnlocked ? "Connect Studio to your ArcGIS organization."
       : session.setupReady === undefined ? "Loading installation status..."
       : session.setupReady ? "An administrator must configure this installation before users can sign in."
@@ -106,11 +107,14 @@ export async function initializeStudioIdentity(): Promise<void> {
   }
   function apply(value: StudioSession) {
     const changed = session.signedIn !== value.signedIn || session.username !== value.username
-      || session.portalUrl !== value.portalUrl || session.isOwner !== value.isOwner || session.isAdmin !== value.isAdmin;
+      || session.portalUrl !== value.portalUrl || session.isOwner !== value.isOwner || session.isAdmin !== value.isAdmin
+      || session.role !== value.role;
     session = value;
-    setStudioExpiryHandler(session.signedIn ? () => {
-      apply({ ...session, signedIn: false, csrf: undefined, isOwner: false, isAdmin: false });
-      notice("Your Studio sign-in is no longer active. Sign in again; your in-tab imagery draft is unchanged.", true);
+    setStudioExpiryHandler(session.signedIn ? reason => {
+      apply({ ...session, signedIn: false, csrf: undefined, isOwner: false, isAdmin: false, role: undefined });
+      // A removal from the publisher group is explained; ordinary expiry keeps the standard wording.
+      notice(reason && /publisher group/.test(reason) ? `${reason} Your in-tab imagery draft is unchanged.`
+        : "Your Studio sign-in is no longer active. Sign in again; your in-tab imagery draft is unchanged.", true);
       requestAnimationFrame(() => { void signIn.setFocus(); });
     } : undefined);
     if (!session.setupUnlocked) trust.checked = false;
@@ -123,7 +127,7 @@ export async function initializeStudioIdentity(): Promise<void> {
       notice("ArcGIS verification expired. Verify again before finishing setup.", true);
     }, Math.max(0, Date.parse(session.setupVerification.expiresAt) - Date.now()));
     if (session.signedIn && session.expiresAt) expiry = setTimeout(() => {
-      apply({ ...session, signedIn: false, csrf: undefined, isOwner: false, isAdmin: false });
+      apply({ ...session, signedIn: false, csrf: undefined, isOwner: false, isAdmin: false, role: undefined });
       notice("Your Studio sign-in expired. Sign in again; your in-tab draft is unchanged.");
     }, Math.max(0, Date.parse(session.expiresAt) - Date.now()));
     else if (session.setupUnlocked && session.setupExpiresAt) expiry = setTimeout(() => {

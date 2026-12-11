@@ -1,2 +1,5 @@
+# Check out LF on every platform. Git for Windows defaults to core.autocrlf=true, which would rewrite fixtures, hashes and the Dockerfile.
+* text=auto eol=lf
+
 # This generated fixture deliberately pads valid JSON beyond the upload limit.
 public/test-kit-v3/07-limits/over-5mb.json -diff

@@ -12,3 +12,8 @@ export function folderRelative(root, location, paths = path) {
   if (paths.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + paths.sep)) return null;
   return relative.split(paths.sep).join("/");
 }
+
+// realpath() reports the on-disk letter case on Windows, so compare folders the way the platform does.
+export function sameFolder(left, right, paths = path) {
+  return folderRelative(left, right, paths) === "";
+}

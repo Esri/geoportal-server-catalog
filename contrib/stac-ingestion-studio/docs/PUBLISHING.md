@@ -6,7 +6,8 @@ Set the **Collection ID** in Review and choose **Publish to STAC** once. If Geop
 | --- | --- |
 | Create | **Publish 2 items**, for example, creates the collection definition and submits those two items. |
 | Complete a matching empty collection | New items only. The existing definition must match the reviewed batch and Geoportal must report zero items. |
-| Append | If the collection exists, Studio checks permission and item conflicts, then asks **Append to existing collection?** The **Append** button shows the eligible item count. Only pressing it submits items. The existing definition is never changed. |
+| Append | If the collection exists, Studio checks permission and item conflicts, then asks **Append to existing collection?** The **Append** button shows the eligible item count. Only pressing it submits items. The existing definition is not changed. |
+| Widen area and dates | If items fall outside the collection's area or dates, the approval offers **Widen &lt;collection&gt; to include N items**. Tick it and press **Append** once: Studio changes only the collection's area and date range, verifies that, then submits the items in the same publish. Without the tick the collection is never changed. See [below](#if-items-are-outside-the-collections-area-or-dates). |
 
 Manual imports skip existing IDs by default. An **Overwrite** checkbox appears only for an item owned by the verified publisher in the selected collection. The server checks its reviewed version again before writing through Geoportal's owner-aware metadata API. It does not delete and recreate items, transfer ownership or overwrite a record in another collection. Geoportal does not offer an atomic version precondition on this API: avoid concurrent edits by external writers. Confirmed updates are checked against the reviewed metadata, access settings, search and metadata views.
 
@@ -20,7 +21,38 @@ Incomplete local drafts are listed before confirmation and stay in Review. They 
 
 For manual append, Studio checks the current Geoportal account at review and again after confirmation. A destination administrator may append; a publisher needs a finished manual Studio receipt confirming that Geoportal created the collection for that account, at that destination, and that its definition was verified and still matches. An item failure in that import does not invalidate confirmed collection creation. A publisher label, metadata `providers` or a client-supplied owner does not grant access. A publisher without such a receipt should ask the destination administrator. This restriction does not grant storage access or change Geoportal's access controls.
 
-Append supports core STAC 1.0/1.1 collections with one WGS84 bounding box and one UTC time interval (open endpoints allowed). The items must fit both, have compatible license and providers, and not conflict with existing named collection assets. Studio refuses append when it cannot check collection constraints, including link-defined license terms, alternate extent reference systems, multiple extents, collection extensions, summaries and `item_assets`. Use a different collection or ask its administrator rather than broadening its definition in Studio. Global item ID checks run again before each item POST. Other writers are outside Studio's locks; coordinate concurrent imports at the receiver.
+Append supports core STAC 1.0/1.1 collections with one WGS84 bounding box and one UTC time interval (open endpoints allowed). The items must fit both, have compatible license and providers, and not conflict with existing named collection assets. Studio refuses append when it cannot check collection constraints, including link-defined license terms, alternate extent reference systems, multiple extents, collection extensions, summaries and `item_assets`. Studio changes no other part of a collection's definition: use a different collection or ask its administrator. The one exception is widening its area and dates, below. Global item ID checks run again before each item POST. Other writers are outside Studio's locks; coordinate concurrent imports at the receiver.
+
+## Large batches and progress
+
+A confirmed publish runs on the Studio server, not in the page. **Studio menu → Log → Background work** lists it as *Publish N items to &lt;collection&gt;* with a progress bar and its steps: *Created the collection* or *Adding to the existing collection*, then *Processed X of N items*, then *Checking that every item is in the catalog*. You can close the tab or Studio and come back: the card and its outcome stay for 24 hours, and **Open import history** opens its receipt. A started publish cannot be cancelled, and each account can run one import at a time.
+
+- One review or publish holds at most **500 items**. Reading a larger STAC catalog can return up to 2,000, and its Background work card says when the result is over 500 and must be narrowed before it can be imported.
+- Studio allows each publish 6 seconds per item, between 10 and 30 minutes. It also stops when the Geoportal sign-in ends, which is at most 30 minutes after you signed in.
+- A publish keeps its Geoportal sign-in in server memory only, so a Studio restart or an expired sign-in stops it. The card then shows **Interrupted**, **Failed** or **Needs attention**. Do not start the same batch again: sign in to Geoportal, open **Import history** and use **Check result (no writes)**.
+- With encrypted storage on, the receipt is saved item by item as the batch advances. Without it, Studio rewrites the whole receipt after every item, so a very large batch takes noticeably longer.
+
+## If items are outside the collection's area or dates
+
+Append compares each item with the collection's current area and dates. An item outside either is skipped and listed under **Items that need attention**: *Item "…" is outside the existing collection extent or time interval. Skipped unless you widen the collection below or correct the item.* The other items are not affected.
+
+When the collection can be widened, **Widen the collection's extent?** shows the largest change this approval can make before anything is written: the area (west, south, east, north) and the dates in UTC, each as current value → new value. Read them first. An item with a mistaken coordinate or year would stretch the collection for everyone who uses it; correct that item, or leave the box unticked, instead.
+
+Ticking **Widen &lt;collection&gt; to include N items** and pressing **Append** is one approval, with no second review. Inside that one publish, Studio reads the collection's stored record from Geoportal, changes only its area and date range to cover the current extent plus the items it is about to publish (an open end stays open), writes it, and verifies the result by reading the collection back. Only then does it submit the items. The change shown is the most it can grow: an item that is not published after all, for example because its thumbnail could not be written, does not count towards the new extent. Items, license, providers, assets, links and everything else stay as they were. The tick applies to this approval only and starts unticked on every review. Geoportal has no version check for this update, so do not edit the same collection in Geoportal while you widen it.
+
+An item of your own that already exists in the collection and lies outside its extent needs both its **Overwrite** box and the widening tick, because the replacement would be refused without the wider extent. The count on the button includes it only when both are on.
+
+When Studio declines to widen, it changes nothing, still publishes the items that fit, and lists the others as *not published* with the reason in the result, the activity log and the receipt. It declines when:
+
+- an automatic source maintains the collection, whichever account created that source;
+- Geoportal does not give Studio the collection's stored record, or the account may not update the collection;
+- the stored record differs from what Geoportal publishes, has a custom boundary, has no `providers` (Geoportal rejects such an update) or holds whole numbers too large to be written back exactly.
+
+Studio refuses the whole publish, before writing anything, when the account may not append to the collection (see above), when the review is out of date, or when an import is running for this account or using the collection. Review the batch again.
+
+An item whose area or dates Studio cannot read is never widened for; correct it. Neither is an item that would still be skipped for another reason, such as an ID that belongs to another item: its coordinates never count towards the new extent. Studio looks up item IDs when it reviews the batch, not again when it widens. Where widening is declined, ask a Geoportal administrator to widen the collection in Geoportal's Collections panel, or publish the items to a new collection.
+
+If Geoportal's answer is lost or unclear, Studio does not write again. It reads the collection back and reports whether the new extent is visible. If it cannot confirm that, including when your sign-in expires right after the write, Studio submits no items, says the collection **may have been widened**, and the activity log does not record it as *not widened*. Check the collection in Geoportal before trying again. Studio saves the intended change (time, account and a fingerprint of the new definition) in the receipt before it writes, so a restart in the middle leaves a receipt that says the same. The outcome appears in the activity log with the old and new values. Studio also records the change on the collection's earlier import receipts, so the publisher who created the collection can still append after Studio widens it. A write that Geoportal refuses, because the sign-in expired or the account may not change the collection, leaves no such record.
 
 ## If private viewing cannot cover the batch
 

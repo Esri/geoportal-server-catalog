@@ -2,20 +2,17 @@ import { test, expect } from "./fixtures.ts";
 import type { Page } from "@playwright/test";
 import { WORKSPACE_KEY } from "../../src/workspace.ts";
 import { importItems, manualDraft } from "../../src/domain.ts";
+import { fakeJobs } from "./jobs.ts";
 import { expectNoPanelOverflow } from "./layout.ts";
 
 test("STAC API discovery reads once after consent and adds the upstream item to review", async ({ page }) => {
   const url = "https://catalog.example.test/stac/collections/survey/items";
-  const calls: unknown[] = [];
-  await page.route("**/api/sources/stac-crawl", route => {
-    calls.push(route.request().postDataJSON());
-    expect(route.request().headers()["x-studio-csrf"]).toBe("studio-csrf");
-    return route.fulfill({ json: { itemCount: 1, documentsFetched: 2, truncated: false, items: [{
-      type: "Feature", stac_version: "1.1.0", id: "survey-one", geometry: null, links: [],
-      properties: { title: "Upstream survey", datetime: "2025-01-03T00:00:00Z" },
-      assets: { data: { href: "https://assets.example.test/survey.tif" } }
-    }] } });
-  });
+  const jobs = await fakeJobs(page);
+  await jobs.crawls(() => ({ items: [{
+    type: "Feature", stac_version: "1.1.0", id: "survey-one", geometry: null, links: [],
+    properties: { title: "Upstream survey", datetime: "2025-01-03T00:00:00Z" },
+    assets: { data: { href: "https://assets.example.test/survey.tif" } }
+  }] }));
   await page.goto("/");
   await expect(page.getByRole("link", { name: "API explorer", exact: true }).filter({ visible: true }).first()).toHaveAttribute("href", "./api-explorer.html");
   await page.locator("#source-kind").click();
@@ -23,10 +20,11 @@ test("STAC API discovery reads once after consent and adds the upstream item to 
   await page.locator("#stac-source-url input").fill(url);
   await expect(page.locator("#stac-catalog-panel")).toContainText("one-time read");
   await expect(page.locator("#source-api-links").getByRole("link", { name: "API guide" })).toHaveAttribute("href", "./docs/automation-api.md");
-  expect(calls).toEqual([]);
+  expect(jobs.calls.crawl).toEqual([]);
   await page.locator("#stac-source-discover").click();
   await expect(page.locator("#item-title input")).toHaveValue("Upstream survey");
-  expect(calls).toEqual([{ url, consent: true }]);
+  expect(jobs.calls.crawl).toEqual([{ url, consent: true, background: true, name: "catalog.example.test" }]);
+  expect([...jobs.tokens]).toEqual(["studio-csrf"]);
   await expect(page.locator("#extraction-result-text")).toContainText("Assets stay hosted");
   await expectNoPanelOverflow(page);
 });
@@ -38,13 +36,9 @@ const stacItem = (id: string) => ({
   assets: { data: { href: `https://assets.example.test/${id}.tif` } }
 });
 async function stacCrawls(page: Page, items: () => unknown[]) {
-  const calls: unknown[] = [];
-  await page.route("**/api/sources/stac-crawl", route => {
-    calls.push(route.request().postDataJSON());
-    const found = items();
-    return route.fulfill({ json: { itemCount: found.length, documentsFetched: 2, truncated: false, items: found } });
-  });
-  return calls;
+  const jobs = await fakeJobs(page);
+  await jobs.crawls(() => ({ items: items() }));
+  return jobs.calls.crawl;
 }
 async function discoverStac(page: Page, url = stacCatalog, name = "") {
   if (!await page.locator("#stac-source-url input").isVisible()) {
@@ -101,7 +95,7 @@ test("Read catalog again adds only items that are not in review, even after an i
   await page.locator("#review-run-add").click();
   await expect(page.locator("#extraction-result-text")).toContainText("1 new item(s) added (2 already in review stayed unchanged)");
   await expect(page.locator("#batch-count")).toHaveText("3");
-  expect(calls).toEqual(Array(3).fill({ url: stacCatalog, consent: true }));
+  expect(calls).toEqual(Array(3).fill({ url: stacCatalog, consent: true, background: true, name: "catalog.example.test" }));
   await page.locator("#workspace-sources").click();
   await expect(page.locator("#source-library")).toContainText("3 item(s) in review");
   items = [stacItem("separate")];

@@ -213,6 +213,26 @@ requests. The administrator list, folder access and source setup stay
 operator-only, and a destination that reports an administrator role still
 confers nothing.
 
+Encrypted storage, publisher group and background work (2026-12-11; not yet
+deployed). What Studio saves on the server moved into an encrypted H2 database,
+with each value also sealed with AES-256-GCM under a key that is never stored in the
+database: Geoportal connections, cloud-storage and source keys, automation and MCP
+credentials, registered sources, import receipts, account workspace copies,
+background-work results and the sign-in settings, including the administrators list
+and the publisher group (below). On the first start Studio reads each earlier file into
+the database, compares it back, then overwrites and removes it; `.studio-identity.json`
+keeps only its non-secret marker fields. See
+[Installation](../INSTALLATION.md#encrypted-storage-h2). Sign-in is limited to the
+operator, the administrators and the members of one ArcGIS publisher group the
+operator chooses. A registered source records the account that added it, so
+administrators can list every account's sources (metadata only, never keys) while
+publishers see only their own. Reading a large STAC catalog and publishing a batch run
+as server-side background work reported under **Log → Background work**, so the page
+can be closed; see [Publishing](PUBLISHING.md#large-batches-and-progress). One
+approval can also widen a collection's extent to fit the reviewed items instead of
+skipping them. Native Windows is documented, with case-insensitive drive and UNC
+comparisons and Windows shutdown signals, but its runtime has not been run end to end.
+
 An ArcGIS callback redirect is not proof of Studio authorization. Setup requires
 an active account and a valid organization ID returned by ArcGIS, followed by
 explicit completion. The previous installation's `operator-diagnostics` patch
@@ -1478,14 +1498,17 @@ first failure and are **never automatically retried**. Conflict checks run at re
 again before publication, and immediately before each item write. Studio serializes
 its own overlapping IDs. Geoportal's API does not expose an atomic cross-client
 create-only transaction; do not concurrently import the same IDs from another tool.
-Each import has a 10-minute request budget, capped by the remaining sign-in
+Each import has a request budget of 6 seconds per item, between 10 and 30 minutes
+(originally a flat 10 minutes), capped by the remaining sign-in
 lifetime. Expiry stops further requests; an already submitted write can still
 finish and must be reconciled.
 
 Receipts are atomically persisted with owner-only permissions in `.studio-publish/`
 outside the served `dist` tree. They include account, destination, timestamps,
 expected metadata and per-item outcomes, but no credentials. Retain them as audit/
-recovery records; there is no automatic deletion. Session storage keeps only the
+recovery records; there is no automatic deletion. With encrypted storage on
+(2026-12-11) they are sealed database rows written item by item instead, and the
+first start moves any earlier `.studio-publish/` files in. Session storage keeps only the
 current receipt ID per destination for tab reload recovery. Save workspace explicitly before
 closing/reloading if you want to retain an otherwise unsaved draft.
 

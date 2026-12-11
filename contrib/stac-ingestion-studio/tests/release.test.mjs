@@ -128,3 +128,13 @@ test("Docker startup and Compose persist the activated public tree separately fr
   for (const file of ["activate-release.mjs", "start-container.mjs"])
     assert.ok(ignore.split("\n").includes(`!scripts/${file}`));
 });
+
+test("the default image carries JDK 21, pinned H2 and both helpers, with the encrypted database on the state volume", async () => {
+  const dockerfile = await readFile(new URL("../Dockerfile", import.meta.url), "utf8");
+  const ignore = (await readFile(new URL("../.dockerignore", import.meta.url), "utf8")).split("\n");
+  assert.match(dockerfile, /^FROM workspace-h2 AS default-runtime$/m, "the image Compose builds by default is the H2-capable one");
+  assert.match(dockerfile, /--checksum=sha256:[0-9a-f]{64} https:\/\/repo\.maven\.apache\.org\S+\/h2-2\.4\.240\.jar/);
+  assert.match(dockerfile, /^COPY scripts\/WorkspaceDraft\.java scripts\/VaultServer\.java \/app\/scripts\/$/m);
+  assert.match(dockerfile, /^ENV JAVA_HOME=\/opt\/java\/openjdk STUDIO_H2_JAR=\/opt\/studio-h2\/h2\.jar STUDIO_H2_DIRECTORY=\/state\/h2$/m);
+  for (const file of ["WorkspaceDraft.java", "VaultServer.java", "studio-vault.mjs"]) assert.ok(ignore.includes(`!scripts/${file}`), file);
+});

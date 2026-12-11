@@ -22,7 +22,12 @@ resulting access token as a bearer token. Keep it in a secret store or process
 environment; never commit it, place it in a URL, or include it in logs. Studio
 validates it against the configured Portal's `/sharing/rest/community/self`.
 Expired tokens return `401`; acquire a fresh token through the approved OAuth
-flow. The token must represent a member of Studio's configured organization.
+flow. The token must represent the Studio operator, an administrator or a member of
+Studio's publisher group in the configured organization; any other account is
+refused with `403`, exactly as at browser sign-in. MCP client tokens carry the role
+granted when the user approved the client. Privileged operations check the account
+again live; the token's own expiry bounds how long a later group removal takes to
+reach ordinary requests.
 Requests without a valid user session return `401` with a `WWW-Authenticate`
 challenge that points to MCP's OAuth resource metadata; clients can use it to
 discover the supported sign-in flow.
@@ -144,12 +149,52 @@ be hosted by the metadata server; their bytes are never requested.
 
 Each crawl permits 2,000 Items, 4,000 documents, 12 nested graph levels,
 100 API pages, a 20,000-link queue, five redirects per document, 5 MiB per
-document, 32 MiB total fetched or resolved metadata, and 90 seconds.
+document, 32 MiB total fetched or resolved metadata, and 90 seconds (20 minutes
+for a background read, below).
 Count/depth/time caps can yield a partial result; malformed or oversized
 documents and pagination cycles fail the call. Use a narrower collection or
-smaller upstream page in those cases. A maximum of two source harvests can
-run concurrently in a Studio process. No job, automatic schedule, publication
-plan or remote catalog record is created.
+smaller upstream page in those cases. A maximum of two source harvests, background
+or not, can run concurrently in a Studio process. `harvest-stac` runs inside its
+request and creates no job, automatic schedule, publication plan or remote catalog
+record.
+
+### Background reads and job status (Studio browser session only)
+
+Studio's own source picker can read a large catalog as background work, so the page
+can be closed and reopened while it runs. This is a browser-session feature: the
+automation operations and MCP tools do not expose it, and `harvest-stac` stays a
+single request.
+
+`POST /api/sources/stac-crawl` with `{"url": "…", "consent": true, "background": true}`
+and an optional `"name"` (1-80 characters on one line) starts the same crawler as a
+job and returns `202 {"job": {…}}`. It reports `{done, unit: "documents", note: "N items found"}`,
+can be cancelled, keeps what it read when a cap or its 20-minute budget stops it, and
+refuses with `429` at the shared limit of two harvests. Without `background` the
+existing single-request form is unchanged. `503` means background reading is not
+available for this session or deployment.
+
+Job status uses `POST /api/jobs/{operation}` with a JSON body of at most 8 KiB, the
+signed-in Studio session cookie and its `X-Studio-CSRF` token. A Bearer token is
+refused. Each account sees only its own jobs; another account's id is reported as `404`.
+
+| Operation | Body | Result |
+| --- | --- | --- |
+| `poll` | `{seen?: {<jobId>: <last event number>}}` | `{jobs: […]}`: each of the account's jobs with the events after the one it has seen (the latest 20 for a job it has not seen) |
+| `result` | `{id}` | The finished crawl, as `harvest-stac` returns it. `409` while running or when there is no result, `410` when the saved result is no longer complete |
+| `cancel` | `{id}` | The job summary. `409` once the job has finished or when it cannot be cancelled: a publish cannot |
+| `dismiss` | `{id}` | `{dismissed: true}`. `409` while the job is running |
+
+A job summary has `id`, `kind` (`harvest` or `publish`), `title`, `state` (`running`,
+`completed`, `attention`, `failed`, `cancelled` or `interrupted`), `progress`, an
+`outcome` when finished, `hasResult`, `cancellable`, timestamps and `lastSeq`. A
+finished job is kept for 24 hours, and an account keeps at most 20. With encrypted
+storage the record and result survive a Studio restart, which marks running jobs
+`interrupted`; without it they exist only in server memory. A running job's
+credentials are never stored.
+
+A confirmed publish also appears as a `publish` job. Its `link.receipt` is the
+publication receipt, so `job`, `jobs` and `reconcile` above remain the way to inspect it.
+See [large batches](PUBLISHING.md#large-batches-and-progress).
 
 ### Harvest AWS Spatial Data Management on AWS (SDMA)
 

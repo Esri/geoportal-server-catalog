@@ -8,10 +8,13 @@ import { Readable } from "node:stream";
 import { mkdtemp, mkdir, realpath, readFile, writeFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, win32, posix, sep } from "node:path";
-import { canonicalFolder, folderRelative } from "../server/source-paths.mjs";
+import { canonicalFolder, folderRelative, sameFolder } from "../server/source-paths.mjs";
 import { createSourceWorker } from "../server/source-worker.mjs";
 import { createSourceSetup } from "../server/source-setup.mjs";
 import { createSources, validateSourceConfig, SourceError } from "../server/sources.mjs";
+import { vaultDocument } from "../server/document-store.mjs";
+import { createMemoryEngine, createVault } from "../server/vault.mjs";
+import { randomBytes } from "node:crypto";
 
 test("folder boundaries support macOS/Linux, Windows drives and UNC without cross-root or traversal access", () => {
   for (const [paths, root, child] of [
@@ -31,6 +34,24 @@ test("folder boundaries support macOS/Linux, Windows drives and UNC without cros
   assert.equal(folderRelative("C:\\Imagery", "D:\\Imagery", win32), null);
   assert.equal(folderRelative("\\\\nas\\one\\imagery", "\\\\nas\\two\\imagery", win32), null);
   assert.equal(canonicalFolder("C:\\Imagery", posix), false, "Host paths are not silently reinterpreted in Linux containers");
+});
+
+test("a folder passes the symlink check when Windows reports its letter case differently, and fails when the real path moved", () => {
+  for (const [paths, configured, reported] of [
+    [win32, "c:\\imagery", "C:\\Imagery"],
+    [win32, "\\\\nas\\share\\Area", "\\\\NAS\\Share\\area"],
+    [posix, "/srv/imagery", "/srv/imagery"],
+  ]) assert.equal(sameFolder(configured, reported, paths), true, `${configured} is ${reported}`);
+  for (const [paths, configured, reported] of [
+    [win32, "C:\\Imagery", "C:\\Imagery\\sub"],
+    [win32, "C:\\Imagery\\sub", "C:\\Imagery"],
+    [win32, "C:\\Imagery", "C:\\Imagery-other"],
+    [win32, "C:\\Imagery", "D:\\Imagery"],
+    [win32, "Z:\\imagery", "\\\\nas\\share\\imagery"],
+    [win32, "C:/Imagery", "C:\\Imagery"],
+    [posix, "/srv/Imagery", "/srv/imagery"],
+    [posix, "/srv/imagery", "/mnt/real/imagery"],
+  ]) assert.equal(sameFolder(configured, reported, paths), false, `${configured} is not ${reported}`);
 });
 
 test("worker preserves the original filename through Docker without binding a daemon-host path", async () => {
@@ -73,7 +94,7 @@ test("worker cleanup runs after copy, extraction, parse and timeout failures; cl
   }
 });
 
-async function fixture(t, { configured = true, checkWorker = async () => {} } = {}) {
+async function fixture(t, { configured = true, checkWorker = async () => {}, store } = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "studio-source-setup-")));
   const root = join(directory, "imagery"), publicDirectory = join(directory, "public"), file = join(directory, "grants.json");
   await mkdir(root); await mkdir(publicDirectory);
@@ -82,7 +103,7 @@ async function fixture(t, { configured = true, checkWorker = async () => {} } = 
     { id: "imagery", label: "Approved imagery", location: root, assetBase: "https://imagery.example.test/aerial/" }
   ] }) : null;
   const sources = createSources(config);
-  const options = { sources, file, publicDirectory, checkWorker,
+  const options = { sources, file, publicDirectory, checkWorker, store,
     targets: () => [{ id: "local", target: "https://geoportal.example.test/geoportal" }, { id: "other", target: "https://other.example.test/geoportal" }],
     identity: { async authorize(req, owner) {
       assert.equal(owner, true);
@@ -208,6 +229,46 @@ test("saved access cannot silently migrate to a new folder, hosting mapping, des
   await assert.doesNotReject(createSourceSetup({ ...f.config, folders: [{ ...f.config.folders[0], label: "Renamed" }] }, f.options));
   await assert.rejects(createSourceSetup(f.config, { ...f.options, targets: () => [{ id: "local", target: "https://changed.example.test" }] }), /no longer matches/);
   await assert.rejects(createSourceSetup(f.config, { ...f.options, file: join(f.publicDirectory, "settings.json") }), /outside the public/);
+});
+
+test("vault-backed access rules are sealed, survive a restart and never touch a settings file", async t => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const store = vaultDocument(vault, "source_connections");
+  const f = await fixture(t, { store });
+  assert.equal((await f.request("save", grant)).status, 200);
+  const sealed = await engine.get("source_connections", "document");
+  assert.match(sealed, /^v1\./);
+  assert.ok(!sealed.includes("tester") && !sealed.includes("imagery"));
+  await assert.rejects(readFile(f.file), { code: "ENOENT" });
+  const restarted = createSources(f.config);
+  await createSourceSetup(f.config, { ...f.options, sources: restarted });
+  assert.deepEqual(restarted.roots("tester", "local"), f.sources.roots("tester", "local"));
+  assert.equal((await f.request("remove", grant)).status, 200);
+  assert.deepEqual(await vault.get("source_connections", "document"), { version: 1, grants: [] });
+});
+
+test("a failed vault write never activates access rules and the next save recovers", async t => {
+  let failing = true;
+  const inner = vaultDocument(createVault({ master: randomBytes(32), engine: createMemoryEngine() }), "source_connections");
+  const store = { read: () => inner.read(), write: async value => {
+    if (failing) throw new Error("vault unavailable");
+    return inner.write(value);
+  } };
+  const f = await fixture(t, { store });
+  assert.equal((await f.request("save", grant)).status, 500);
+  assert.deepEqual(f.sources.roots("tester", "local"), { roots: [] });
+  failing = false;
+  assert.equal((await f.request("save", grant)).status, 200);
+  assert.equal(f.sources.roots("tester", "local").roots.length, 1);
+});
+
+test("the vault replaces the public-directory file check, and a stored document is still validated", async t => {
+  const store = vaultDocument(createVault({ master: randomBytes(32), engine: createMemoryEngine() }), "source_connections");
+  const f = await fixture(t, { store });
+  await assert.doesNotReject(createSourceSetup(f.config, { ...f.options, file: join(f.publicDirectory, "settings.json") }));
+  assert.deepEqual(await readdir(f.publicDirectory), []);
+  await store.write({ version: 2, grants: [] });
+  await assert.rejects(createSourceSetup(f.config, f.options), /Invalid saved source access settings/);
 });
 
 test("actual Docker worker probe and extraction use copied input and clean their temporary resources", {

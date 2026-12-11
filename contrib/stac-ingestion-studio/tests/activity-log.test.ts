@@ -138,3 +138,22 @@ test("the downloadable text is chronological, timestamped and free of link secre
   assert.match(lines[2], /\[error\] Publish: Geoportal returned HTTP 500$/);
   assert.doesNotMatch(log.activityText(), /secret/);
 });
+
+test("a step reported later keeps the time it really happened and the log stays in time order", async () => {
+  const { log } = await freshLog();
+  const earlier = Date.now() - 3600e3;
+  log.logActivity("info", "Sources", "Signed in");
+  log.logActivity("info", "Background", "Read 500 documents.", earlier + 2000);
+  log.logActivity("info", "Background", "Reading the catalog…", earlier);
+  log.logActivity("info", "Background", "Read 500 documents.", earlier + 2000);
+  log.logActivity("info", "Sources", "Clock ahead", Date.now() + 86400e3);
+  log.logActivity("info", "Sources", "No usable time", Number.NaN);
+  const entries = log.activityEntries();
+  assert.deepEqual(entries.map(entry => entry.message),
+    ["Reading the catalog…", "Read 500 documents.", "Signed in", "Clock ahead", "No usable time"]);
+  assert.equal(entries[0].at, earlier);
+  assert.ok(entries.slice(2).every(entry => Math.abs(entry.at - Date.now()) < 5000), "a time in the future or missing is the time it was recorded");
+  assert.equal(log.activitySummary().unseen, 5);
+  assert.deepEqual(log.activityText().trimEnd().split("\n").slice(1).map(line => line.slice(0, 24)).sort(),
+    log.activityText().trimEnd().split("\n").slice(1).map(line => line.slice(0, 24)));
+});

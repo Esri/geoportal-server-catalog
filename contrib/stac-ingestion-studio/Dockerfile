@@ -15,7 +15,7 @@ COPY --from=build /app/.validation-dist ./dist
 COPY server.mjs ./
 COPY server ./server
 COPY src/domain.ts src/descriptive-metadata.ts src/workspace.ts src/blob-location.ts src/asset-policy.ts src/iso-metadata.ts src/formats.ts ./src/
-COPY scripts/studio-identity.mjs ./scripts/
+COPY scripts/studio-identity.mjs scripts/studio-vault.mjs ./scripts/
 COPY scripts/activate-release.mjs scripts/start-container.mjs ./scripts/
 COPY config/sources.example.json config/sources.folders.example.json ./config/
 COPY README.md INSTALLATION.md ./
@@ -25,13 +25,14 @@ WORKDIR /state
 EXPOSE 5182
 CMD ["node", "/app/scripts/start-container.mjs"]
 
-# Optional target only. The default Studio image needs neither Java nor H2.
+# Encrypted storage: the default image carries JDK 21 and checksum-pinned H2 2.4.240 so every saved connection, key,
+# receipt, job and draft is sealed in an embedded H2 database. `workspace-h2` stays as an alias for existing overrides.
 FROM eclipse-temurin:21-jdk-jammy AS workspace-java
 FROM studio AS workspace-h2
 COPY --from=workspace-java /opt/java/openjdk /opt/java/openjdk
 RUN install -d -m 0755 /opt/studio-h2
 ADD --chmod=0444 --checksum=sha256:29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0 https://repo.maven.apache.org/maven2/com/h2database/h2/2.4.240/h2-2.4.240.jar /opt/studio-h2/h2.jar
-COPY scripts/WorkspaceDraft.java /app/scripts/
-ENV JAVA_HOME=/opt/java/openjdk STUDIO_H2_JAR=/opt/studio-h2/h2.jar
+COPY scripts/WorkspaceDraft.java scripts/VaultServer.java /app/scripts/
+ENV JAVA_HOME=/opt/java/openjdk STUDIO_H2_JAR=/opt/studio-h2/h2.jar STUDIO_H2_DIRECTORY=/state/h2
 
-FROM studio AS default-runtime
+FROM workspace-h2 AS default-runtime

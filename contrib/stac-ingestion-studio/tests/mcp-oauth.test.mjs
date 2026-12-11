@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { createMcpOAuth } from "../server/mcp-oauth.mjs";
+import { vaultDocument } from "../server/document-store.mjs";
+import { createMemoryEngine, createVault } from "../server/vault.mjs";
 
 const origin = "https://studio.example.test";
 
@@ -19,7 +21,7 @@ async function fixture(t, options = {}) {
     async oauthCredential() { return credential; }
   };
   const oauth = createMcpOAuth({ identity, publicOrigin: origin, publicAppUrl: options.publicAppUrl,
-    clientFile: join(directory, "clients.json"), now: () => time });
+    clientFile: join(directory, "clients.json"), store: options.store, now: () => time });
   const clientFile = join(directory, "clients.json");
   const server = createServer(async (req, res) => { await oauth.handle(req, res, new URL(req.url, origin)); });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -51,6 +53,22 @@ async function authorize(f, client, redirectUri = client.redirect_uris[0]) {
   const response = await f.json(`/api/mcp/oauth/authorize?${query}`);
   return { response, verifier };
 }
+
+test("registered MCP clients persist in the encrypted vault, not in a file", async t => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const store = vaultDocument(vault, "mcp_clients");
+  const first = await fixture(t, { store });
+  const client = await register(first);
+  const sealed = await engine.get("mcp_clients", "document");
+  assert.match(sealed, /^v1\./);
+  assert.ok(!sealed.includes(client.client_id));
+  await assert.rejects(readFile(first.clientFile), { code: "ENOENT" });
+  const restarted = await fixture(t, { store });
+  assert.equal((await authorize(restarted, client)).response.status, 303, "a new instance recognizes the saved client");
+  assert.equal((await authorize(restarted, { ...client, client_id: "unregistered" })).response.status, 400);
+  const empty = await fixture(t, { store: vaultDocument(createVault({ master: randomBytes(32), engine: createMemoryEngine() }), "mcp_clients") });
+  assert.equal((await authorize(empty, client)).response.status, 400);
+});
 
 test("MCP OAuth persists a registered client and enforces exact redirect binding, PKCE, resource and single-use codes", async t => {
   const f = await fixture(t, { publicAppUrl: `${origin}/studio/` });

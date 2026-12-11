@@ -143,8 +143,10 @@ expiry is never trusted. Portal revalidates the credential and live groups on
 revocation fails closed before storage access even within that cap. An expired
 or unavailable Portal is a verification failure, not cached success.
 
-Sign-in establishes the cookie and refreshes protected images. Asset clicks
-renew the session before following the existing link. Directly copied links
+Sign-in establishes the cookie and refreshes protected images. The installed
+hook renews the short-lived session in a visible Geoportal tab and rechecks on
+return from a background tab. Asset clicks also establish a session before
+following the existing link. Directly copied links
 without an asset session return a sign-in error; open Geoportal first.
 Previews are native protected image requests, not a TIFF renderer. Use an
 actual PNG/JPEG/WebP thumbnail for TIFF/lidar previews. Original downloads need

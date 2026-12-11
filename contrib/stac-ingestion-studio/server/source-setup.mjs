@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, opendir, readFile, realpath, rename, rm } from "node:fs/promises";
+import { lstat, mkdir, opendir, realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isObject } from "../src/domain.ts";
-import { folderRelative } from "./source-paths.mjs";
+import { fileDocument } from "./document-store.mjs";
+import { folderRelative, sameFolder } from "./source-paths.mjs";
 import { createSourceWorker } from "./source-worker.mjs";
 import { SourceError } from "./sources.mjs";
 
@@ -36,8 +36,11 @@ async function body(req) {
   fail("Invalid storage setup JSON.");
 }
 export async function createSourceSetup(config, { sources, identity, targets, file = resolve(".studio-source-connections.json"),
-  publicDirectory = resolve("dist"), checkWorker = config ? () => createSourceWorker(config.image).check() : null }) {
+  store, publicDirectory = resolve("dist"), checkWorker = config ? () => createSourceWorker(config.image).check() : null }) {
   let grants = [], saving = false, checking = false;
+  // Rules live in the encrypted vault when a store is supplied; otherwise in a private file outside the public directory.
+  const document = store || fileDocument(file, { space: 2, newline: true, sync: true });
+  const guard = () => store ? undefined : privateFile(file, publicDirectory);
   const folders = config?.folders || [];
   function folderFor(id) {
     const folder = folders.find(folder => folder.id === id);
@@ -62,15 +65,15 @@ export async function createSourceSetup(config, { sources, identity, targets, fi
     if (roots.length > 20) fail("This deployment supports up to 20 source access rules.");
     return roots;
   }
-  await privateFile(file, publicDirectory);
-  try {
-    const stored = JSON.parse(await readFile(file, "utf8"));
+  await guard();
+  const stored = await document.read();
+  if (stored !== undefined) {
     if (!isObject(stored) || stored.version !== 1 || !Array.isArray(stored.grants)
       || stored.grants.length > 20 || stored.grants.some(grant => !isObject(grant))
       || new Set(stored.grants.map(grant => `${grant.folderId}:${grant.targetId}`)).size !== stored.grants.length)
       throw new Error("Invalid saved source access settings.");
     grants = stored.grants;
-  } catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
   await sources.configureRoots(rootsFor(grants));
   async function check(folderId) {
     if (checking || sources.busy) throw new SourceError(409, "Wait for the active worker check or extraction to finish.");
@@ -79,7 +82,7 @@ export async function createSourceSetup(config, { sources, identity, targets, fi
     checking = true;
     try {
       try {
-        if (await realpath(folder.location) !== folder.location || !(await lstat(folder.location)).isDirectory())
+        if (!sameFolder(folder.location, await realpath(folder.location)) || !(await lstat(folder.location)).isDirectory())
           throw new Error("Not a canonical directory.");
         const handle = await opendir(folder.location);
         await handle.close();
@@ -107,14 +110,8 @@ export async function createSourceSetup(config, { sources, identity, targets, fi
     try {
       if (!remove) await check(folder.id);
       await sources.configureRoots(roots, async () => {
-        await privateFile(file, publicDirectory);
-        const temp = `${file}.${randomUUID()}.tmp`;
-        try {
-          const handle = await open(temp, "wx", 0o600);
-          try { await handle.writeFile(JSON.stringify({ version: 1, grants: next }, null, 2) + "\n"); await handle.sync(); }
-          finally { await handle.close(); }
-          await rename(temp, file);
-        } finally { await rm(temp, { force: true }); }
+        await guard();
+        await document.write({ version: 1, grants: next });
       });
       grants = next;
       return { saved: true, message: remove ? "Access rule removed. Original imagery and catalog records were not changed."

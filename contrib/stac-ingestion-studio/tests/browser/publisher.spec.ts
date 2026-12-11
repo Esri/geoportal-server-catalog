@@ -1,6 +1,7 @@
 import { openStudioSection, test, expect, studioAccount, openGeoportalAccount, type Page, type Route } from "./fixtures.ts";
 import { buildItem, isObject, manualDraft } from "../../src/domain.ts";
 import { expectNoPanelOverflow, expectReadableText } from "./layout.ts";
+import { fakeJobs } from "./jobs.ts";
 
 const target = "https://geoportal.example.test/geoportal";
 const azureTarget = "https://azure.example.test/geoportal";
@@ -262,7 +263,9 @@ test("Publish resumes after sign-in and offers one cancellable append approval",
   const approval = page.getByRole("dialog", { name: "Append to existing collection?" });
   await expect(approval).toBeVisible();
   await expect(page.locator("#publisher-plan")).toContainText("Append to the existing collection");
-  await expect(page.locator("#publisher-plan")).toContainText("fixture-user → Local Geoportal");
+  await expect(page.locator("#publisher-plan")).toContainText("fixture-user → Local Geoportal (requested by Studio account studio-owner)");
+  await expect(page.locator("#publisher-plan-details")).toContainText(`Geoportal account: fixture-user on ${target}`);
+  await expect(page.locator("#publisher-plan-details")).toContainText("Requested by Studio account: studio-owner");
   await expect(page.locator("#publisher-plan")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#publisher-confirmation")).toBeHidden();
@@ -312,6 +315,190 @@ test("overwrite is opt-in per ID and mixed receipts list only unresolved items",
   await page.getByRole("button", { name: "Append 1 item", exact: true }).click();
   await expect(page.locator("#publisher-results li")).toHaveText(["real-image-1: Different owner."]);
   await expect(page.locator("#publisher-outcome-message")).toContainText("1 of 2 accepted, 1 verified");
+});
+const widening = { itemIds: ["real-image-1"],
+  from: { bbox: [4, 52, 5, 53], interval: ["2024-06-08T10:46:31Z", "2024-06-09T00:00:00Z"] },
+  to: { bbox: [-125, 52, 5, 53], interval: ["2024-06-08T10:46:31Z", "2024-07-01T12:00:00.000Z"] } };
+const extentException = { id: "real-image-1", kind: "extent", widenable: true,
+  error: "Item \"real-image-1\" is outside the existing collection extent or time interval." };
+// The reviewed batch: one item in the collection's extent and one outside it. An own item that already exists there can also be replaced.
+async function reviewWithWidening(page: Page, canOverwrite = false) {
+  const plans: string[] = [];
+  await page.route("**/local/plan", route => {
+    const body = route.request().postDataJSON();
+    plans.push(body.collectionAction);
+    if (body.collectionAction === "detect")
+      return route.fulfill({ status: 409, json: { code: "collection_exists", error: "Collection exists." } });
+    return route.fulfill({ json: { id: planId, mode: "append", username: "fixture-user", target, itemCount: 2, collectionId: "satellite-poc",
+      widening, exceptions: [{ ...extentException, canOverwrite }] } });
+  });
+  return plans;
+}
+const publishedJob = (extra: Record<string, unknown> = {}) => ({ id: planId, target, collectionId: "satellite-poc", state: "completed",
+  collectionCreated: false, collectionReused: true, collectionVerified: true, assetAccessVerified: false,
+  items: [0, 1].map(index => ({ id: `real-image-${index}`, created: true, submitted: true, verified: true, searchable: true })), ...extra });
+// Records every publish body; the page must send exactly one request per approval.
+async function answerPublish(page: Page, job: Record<string, unknown>) {
+  const bodies: unknown[] = [];
+  await page.route("**/local/publish", route => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: job });
+  });
+  return bodies;
+}
+test("an item outside the collection extent is published in one approval by ticking the widening option", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  const plans = await reviewWithWidening(page);
+  const bodies = await answerPublish(page, publishedJob({ widening: { state: "applied", ...widening } }));
+  await page.locator("#publish-open").click();
+  const approval = page.getByRole("dialog", { name: "Append to existing collection?" });
+  await expect(approval).toBeVisible();
+  await expect(page.locator("#publisher-exception-list")).toContainText(
+    "real-image-1: Item \"real-image-1\" is outside the existing collection extent or time interval. Skipped unless you widen the collection below or correct the item.");
+  const group = page.getByRole("group", { name: "Widen the collection's extent?" });
+  await expect(group).toBeVisible();
+  await expect(group).toContainText("1 item is outside the current area or dates of satellite-poc");
+  await expect(group).toContainText("Area (west, south, east, north): 4, 52, 5, 53 → -125, 52, 5, 53");
+  await expect(group).toContainText("Dates: 2024-06-08 10:46:31 UTC to 2024-06-09 00:00:00 UTC → 2024-06-08 10:46:31 UTC to 2024-07-01 12:00:00 UTC");
+  await expect(page.getByRole("button", { name: "Append 1 item", exact: true })).toBeVisible();
+  await expectNoPanelOverflow(page);
+  const splitTimestamps = await page.locator("#publisher-widen-change").evaluate(change => {
+    const split: string[] = [];
+    const walker = document.createTreeWalker(change, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const found of (node.textContent ?? "").matchAll(/\d{4}-\d{2}-\d{2} [\d:.]+ UTC/g)) {
+        const range = document.createRange();
+        range.setStart(node, found.index ?? 0);
+        range.setEnd(node, (found.index ?? 0) + found[0].length);
+        if (new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size > 1) split.push(found[0]);
+      }
+    }
+    return split;
+  });
+  expect(splitTimestamps, "a line break must never split a date").toEqual([]);
+  const consent = page.locator("#publisher-widen-consent");
+  await expect(consent).toHaveJSProperty("checked", false);
+  await expect(group).toContainText("Widen satellite-poc to include 1 item");
+  await consent.click();
+  await expect(consent).toHaveJSProperty("checked", true);
+  await expect(page.getByRole("button", { name: "Append 2 items", exact: true })).toBeEnabled();
+  expect(bodies).toEqual([]);
+  await page.getByRole("button", { name: "Append 2 items", exact: true }).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication complete");
+  await expect(page.locator("#publisher-outcome-message")).toContainText(
+    "satellite-poc was widened to include 1 item and verified in Geoportal. Area (west, south, east, north): 4, 52, 5, 53 → -125, 52, 5, 53.");
+  await expect(page.locator("#publisher-confirmation")).toBeHidden();
+  expect(bodies).toEqual([{ planId, confirm: true, widenCollection: true }]);
+  expect(plans).toEqual(["detect", "append"]);
+  await openStudioSection(page, "Log");
+  await expect(page.locator("#activity-log-list li").filter({ hasText: "satellite-poc was widened to include 1 item" })).toHaveCount(1);
+});
+test("publishing without the widening option never widens the collection, and each review starts unticked", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  const plans = await reviewWithWidening(page);
+  const bodies = await answerPublish(page, publishedJob({ state: "partial", error: "One item was skipped.",
+    items: [{ id: "real-image-0", created: true, submitted: true, verified: true, searchable: true },
+      { id: "real-image-1", created: false, submitted: false, verified: false, searchable: false, error: "Not published." }] }));
+  await page.locator("#publish-open").click();
+  const consent = page.locator("#publisher-widen-consent");
+  await consent.click();
+  await expect(consent).toHaveJSProperty("checked", true);
+  await expect(page.getByRole("button", { name: "Append 2 items", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator("#publisher-confirmation")).toBeHidden();
+  await page.locator("#publish-open").click();
+  await expect(page.getByRole("button", { name: "Append 1 item", exact: true })).toBeVisible();
+  await expect(consent).toHaveJSProperty("checked", false);
+  await page.getByRole("button", { name: "Append 1 item", exact: true }).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication incomplete");
+  await expect(page.locator("#publisher-results li")).toHaveText(["real-image-1: Not published."]);
+  expect(bodies).toEqual([{ planId, confirm: true }]);
+  expect(plans).toEqual(["detect", "append", "detect", "append"]);
+});
+test("a refused widening still publishes the other items and the result gives the reason", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  await reviewWithWidening(page);
+  const reason = "Geoportal did not give Studio this collection's stored record, so nothing was changed. Ask a Geoportal administrator to widen it in Geoportal's Collections panel, or publish these items to a new collection.";
+  const bodies = await answerPublish(page, publishedJob({ state: "partial", error: "1 item was not published.",
+    widening: { state: "refused", itemIds: widening.itemIds, code: "extent_unavailable", error: reason },
+    items: [{ id: "real-image-0", created: true, submitted: true, verified: true, searchable: true },
+      { id: "real-image-1", created: false, submitted: false, verified: false, searchable: false,
+        error: `Not published: the collection's extent could not be widened. ${reason}` }] }));
+  await page.locator("#publish-open").click();
+  await page.locator("#publisher-widen-consent").click();
+  await page.getByRole("button", { name: "Append 2 items", exact: true }).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication incomplete");
+  await expect(page.locator("#publisher-outcome-message")).toContainText(`satellite-poc was not widened. ${reason}`);
+  await expect(page.locator("#publisher-results li")).toHaveText([`real-image-1: Not published: the collection's extent could not be widened. ${reason}`]);
+  expect(bodies).toEqual([{ planId, confirm: true, widenCollection: true }]);
+  await openStudioSection(page, "Log");
+  const warnings = page.locator('#activity-log-list li[data-level="warning"]');
+  await expect(warnings.filter({ hasText: "satellite-poc was not widened." })).toHaveCount(1);
+});
+test("the activity log says a widening may have been applied only when Studio could not confirm it", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  await reviewWithWidening(page);
+  await answerPublish(page, publishedJob({ state: "failed", collectionReused: true, collectionVerified: false,
+    error: "Geoportal accepted the extent change but it is not visible yet. The collection may already be wider.",
+    widening: { state: "unconfirmed", itemIds: widening.itemIds, from: widening.from, to: widening.to },
+    items: [0, 1].map(index => ({ id: `real-image-${index}`, created: false, submitted: false, verified: false, searchable: false })) }));
+  await page.locator("#publish-open").click();
+  await page.locator("#publisher-widen-consent").click();
+  await page.getByRole("button", { name: "Append 2 items", exact: true }).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication incomplete");
+  await expect(page.locator("#publisher-outcome-message")).toContainText(
+    "satellite-poc may have been widened, but Studio could not confirm it. Check the collection in Geoportal before trying again.");
+  await expect(page.locator("#publisher-outcome-message")).not.toContainText("was not widened");
+  await openStudioSection(page, "Log");
+  await expect(page.locator("#activity-log-list li").filter({ hasText: "satellite-poc may have been widened" })).toHaveCount(1);
+  await expect(page.locator("#activity-log-list li").filter({ hasText: "satellite-poc was not widened" })).toHaveCount(0);
+});
+test("an own item outside the extent needs both the overwrite and the widening option before it counts", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  await reviewWithWidening(page, true);
+  const bodies = await answerPublish(page, publishedJob({ widening: { state: "applied", ...widening },
+    items: [{ id: "real-image-0", created: true, submitted: true, verified: true, searchable: true },
+      { id: "real-image-1", updated: true, overwrite: true, created: false, submitted: true, verified: true, searchable: true }] }));
+  await page.locator("#publish-open").click();
+  await expect(page.locator("#publisher-exception-list")).toContainText(
+    "Skipped unless you correct the item, or select it below and widen the collection.");
+  const append = (count: number) => page.getByRole("button", { name: `Append ${count} item${count === 1 ? "" : "s"}`, exact: true });
+  const overwrite = page.locator("#publisher-exception-list calcite-checkbox");
+  const consent = page.locator("#publisher-widen-consent");
+  await expect(consent).toHaveJSProperty("disabled", true);
+  await expect(page.locator("#publisher-widen-consent-summary")).toHaveText("Widening is needed only for items you select for overwrite above");
+  await overwrite.click();
+  await expect(append(1)).toBeVisible();
+  await expect(consent).toHaveJSProperty("disabled", false);
+  await expect(page.locator("#publisher-widen-consent-summary")).toHaveText("Widen satellite-poc to include 1 item");
+  await consent.click();
+  await expect(append(2)).toBeVisible();
+  await overwrite.click();
+  await expect(append(1)).toBeVisible();
+  await expect(consent).toHaveJSProperty("checked", false);
+  await expect(consent).toHaveJSProperty("disabled", true);
+  await overwrite.click();
+  await consent.click();
+  await append(2).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication complete");
+  expect(bodies).toEqual([{ planId, confirm: true, overwriteIds: ["real-image-1"], widenCollection: true }]);
+});
+test("replacing an own item outside the extent is never sent without the widening it depends on", async ({ page }) => {
+  await fixture(page);
+  await signIn(page);
+  await reviewWithWidening(page, true);
+  const bodies = await answerPublish(page, publishedJob());
+  await page.locator("#publish-open").click();
+  await page.locator("#publisher-exception-list calcite-checkbox").click();
+  await expect(page.getByRole("button", { name: "Append 1 item", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Append 1 item", exact: true }).click();
+  await expect(page.locator("#publisher-outcome-title")).toHaveText("Publication complete");
+  expect(bodies).toEqual([{ planId, confirm: true }]);
 });
 test("uncertain collection POST offers a read-only check, preserves its HTTP diagnosis and the draft", async ({ page }) => {
   await fixture(page);
@@ -1234,6 +1421,26 @@ test("saved import history recovers results without a browser receipt or a batch
   await page.screenshot({ path: info.outputPath("saved-import-history.png"), animations: "disabled" });
   expect(mutations.filter(path => path === "publish" || path === "plan")).toEqual([]);
   expect(mutations.filter(path => path === "reconcile")).toHaveLength(1);
+});
+
+test("an interrupted import listed in the Log opens the saved import history without writing", async ({ page }) => {
+  const jobs = await fakeJobs(page);
+  const title = "Publish 2 item(s) to satellite-poc";
+  const job = jobs.add({ kind: "publish", title, link: { receipt: planId } });
+  jobs.finish(job, "interrupted", "Studio restarted while this import was running. Sign in to Geoportal and use Check result to confirm what was imported.");
+  const mutations = await fixture(page);
+  await signIn(page);
+  await expect(page.locator("#account-label")).toHaveText("Signed in as fixture-user");
+  await openStudioSection(page, "Log");
+  const card = page.locator("#background-jobs li").filter({ hasText: title });
+  await expect(card).toHaveAttribute("data-state", "interrupted");
+  await card.getByRole("button", { name: `Open import history: ${title}` }).click();
+  await expect(page.locator("#studio-connections").getByRole("dialog")).toBeHidden();
+  await expect(page.locator("#publisher-history-refresh").getByRole("button")).toBeFocused();
+  await page.locator("#publisher-history-refresh").click();
+  await expect(page.locator("#publisher-history-message")).toContainText("1 saved imports loaded");
+  expect(jobs.calls.dismiss).toEqual([]);
+  expect(mutations.filter(path => path === "publish" || path === "plan")).toEqual([]);
 });
 
 test.skip("configuration can be retried explicitly without reloading or changing a draft", async ({ page }) => {

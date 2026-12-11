@@ -245,11 +245,19 @@ pre { margin: 0; padding: 16px; font: .8125rem/1.6 ui-monospace, "SFMono-Regular
 .publisher-body p { margin: 0; }
 .publisher-body h3 { margin: 0; font-size: 1rem; line-height: 1.4; }
 .publisher-body calcite-block > p { margin-block: 8px; }
+#publisher-widen { display: grid; justify-items: start; gap: 8px; padding: 12px; border: 1px solid var(--calcite-color-border-2); border-radius: 4px; }
+#publisher-widen h4 { margin: 0; }
+#publisher-widen-change { white-space: pre-line; line-height: 1.6; }
+#publisher-widen-change span { white-space: nowrap; }
 .dialog-body { padding: 16px; display: grid; gap: 16px; min-width: 0; }
 .dialog-body > p, .dialog-body > ol { margin: 0; }
 .dialog-body > .activity-list { gap: 12px; }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.administrator-fields { display: grid; gap: 12px; min-width: 0; padding-block-start: 4px; }
+.administrator-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding-block-start: 4px; }
+.all-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; min-width: 0; }
+.all-sources li { display: grid; gap: 2px; min-width: 0; padding-block-end: 12px; border-block-end: 1px solid var(--calcite-color-border-3); overflow-wrap: anywhere; }
+.all-sources li:last-child { border-block-end: 0; padding-block-end: 0; }
+.all-sources .micro { margin: 0; }
 #publisher-approval { --calcite-dialog-content-space: 0; }
 #publisher-plan, #publisher-plan-details { white-space: pre-line; line-height: 1.6; }
 #publisher-results { padding-left: 20px; line-height: 1.7; }
@@ -310,6 +318,20 @@ calcite-accordion-item > p { padding: 0 16px; font-size: 13px; line-height: 1.6;
 .activity-level { margin-inline-start: auto; }
 .activity-message { margin: 4px 0 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 #activity-log-status:empty { display: none; }
+#background-work { margin-block: 16px; }
+#background-work h3 { margin: 0 0 8px; font-size: 1rem; }
+#background-work-status:empty { display: none; }
+.job-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.job-list li { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; border: 1px solid var(--calcite-color-border-3); border-inline-start: 4px solid var(--calcite-color-status-info); background: var(--calcite-color-foreground-1); }
+.job-list li[data-state="completed"] { border-inline-start-color: var(--calcite-color-status-success); }
+.job-list li[data-state="attention"], .job-list li[data-state="interrupted"], .job-list li[data-state="cancelled"] { border-inline-start-color: var(--calcite-color-status-warning); }
+.job-list li[data-state="failed"] { border-inline-start-color: var(--calcite-color-status-danger); }
+.job-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.job-title { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.job-state { font-size: 12px; font-weight: 600; color: var(--calcite-color-text-2); }
+.job-detail { margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.job-list progress { width: 100%; accent-color: var(--calcite-color-brand); }
+.job-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .studio-sidebar {
   --calcite-dialog-size-x: 36rem;
   --calcite-dialog-size-y: calc(100dvh - 48px);

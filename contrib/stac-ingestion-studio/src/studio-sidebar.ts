@@ -31,6 +31,14 @@ export function sidebarLogVisible() {
   return drawer().open && selected === "log";
 }
 
+export async function closeSidebar() {
+  const hub = drawer();
+  if (!hub.open) return;
+  const closed = new Promise<void>(resolve => hub.addEventListener("calciteDialogClose", () => resolve(), { once: true }));
+  hub.open = false;
+  await closed;
+}
+
 export function openSidebar(section: Section | null, trigger?: HTMLCalciteButtonElement) {
   returnFocus = trigger ?? document.querySelector<HTMLCalciteButtonElement>("#connections-menu")!;
   show(section);

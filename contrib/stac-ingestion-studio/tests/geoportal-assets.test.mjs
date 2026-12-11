@@ -206,12 +206,12 @@ test("Geoportal browser hook uses active Portal credential, not Geoportal token,
   runInNewContext(code, {
     URL, Promise,
     document: { querySelectorAll: () => [], addEventListener: (name, fn) => listeners.set(name, fn) },
-    window: { AppContext: ctx, location: { href: "https://catalog.test/geoportal/", origin: "https://catalog.test" },
+    window: { AppContext: ctx, clearTimeout, location: { href: "https://catalog.test/geoportal/", origin: "https://catalog.test" },
       alert: message => messages.push(message) },
     fetch: async (url, init) => {
       calls.push({ url, init });
       if (init.method === "POST") await bootstrap;
-      return { ok: true };
+      return { ok: true, json: async () => ({ expiresIn: 300 }) };
     },
     define(deps, factory) {
       result = factory(AppUser, { findCredential(url) {

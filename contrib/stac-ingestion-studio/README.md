@@ -88,6 +88,20 @@ before saving, survive a reload, and clear on sign-out or an account switch. The
 Log is a convenience record, not a publication receipt: use
 **Connections → Import history** for receipts.
 
+**Background work** sits at the top of the Log. Reading a large STAC catalog and
+publishing a large batch run on the Studio server, so you can close the tab or Studio
+and come back: each shows its progress, and its result or problem, there. A small
+catalog is followed on the page for about 20 seconds before it carries on in the
+background. **Cancel** stops a read, **Review results** opens a finished read in
+Review & publish, **Open import history** shows a publish's receipt, and **Dismiss**
+clears finished work. Work is kept for 24 hours and belongs to the account that
+started it. A Studio restart marks work that was still running as **Interrupted**;
+with [encrypted storage](INSTALLATION.md#encrypted-storage-h2) the record survives
+the restart, without it the record is held in server memory and is lost. A running
+publish keeps its Geoportal sign-in in server memory only, so it also stops if that
+30-minute sign-in expires: sign in again, then use **Check result** in import history
+before publishing again.
+
 ## Automation API and MCP
 
 The same source, review, portable export and plan/confirm publishing workflows
@@ -105,6 +119,7 @@ requirements, confirmation and recovery.
 - Approved server/NAS folders (the default), plus path-first Azure Blob and S3 connections when their runtime prerequisites are configured.
 - Isolated extraction workers for imagery, photos, video and point clouds.
 - Metadata review, previews, STAC export and optional Geoportal publishing.
+- Encrypted server-side storage for connections, keys, receipts and background work; sign-in limited to a publisher group; clear ownership of sources and connections.
 
 Photo extraction reads EXIF before preview decoding. High-resolution JPEGs up
 to 250 million pixels use bounded draft decoding; larger photos keep extracted
@@ -163,7 +178,7 @@ and installed SDK types, with no private content sent to documentation services.
 ## Recommended deployment: Docker
 
 Use Docker Engine on Linux, or Docker Desktop with Linux containers.
-On Windows, run these commands from WSL2.
+On Windows, run these commands from WSL2 (see [Windows](INSTALLATION.md#windows)).
 Provide an HTTPS reverse proxy and an ArcGIS OAuth application.
 
 **Security:** this deployment gives Studio access to the Docker socket.
@@ -282,22 +297,44 @@ without writing anything.
 Writes of generated thumbnails to source storage
 require separate consent. Use **Connections → Import history** to
 return to saved receipts without resubmitting an import.
-For append rules and how to inspect an uncertain HTTP 500 without another write,
+For append rules, widening a collection's area and dates when items fall outside it,
+and how to inspect an uncertain HTTP 500 without another write,
 see [Publishing to a Geoportal collection](docs/PUBLISHING.md).
-Offline exports remain available. Members (including group managers) can open
+Offline exports remain available. Publishers (including group managers) can open
 **Connections → Request a Geoportal**. A request sends the proposed URL and name
 to the Studio administrators; it does not contact the server. Under **View member requests**
 an administrator can review the URL, explicitly trust and save the connection using
 the normal setup form, or dismiss it. Adding a connection does not assign
 Geoportal roles, change Portal groups or give anyone publishing rights.
 
+#### Who can sign in
+
+Signing in with ArcGIS is not enough on its own: Studio admits only the people the operator allows.
+
+| Role | Who | Can sign in |
+| --- | --- | --- |
+| Operator | The ArcGIS account that completed first-time setup | Always |
+| Administrator | ArcGIS usernames and/or one ArcGIS group chosen by the operator | Always |
+| Publisher | Members of the one ArcGIS group chosen under **Connections → Publishers** | While they stay in the group |
+
+Studio shows the signed-in role in the account's sign-out tooltip. Only the operator sees
+**Connections → Publishers**. Choose a group, tick the confirmation and select **Save publisher group**.
+Choose **No group** to return Studio to the operator and administrators.
+
+- Until a group is chosen, only the operator and administrators can sign in. Everyone else is told to ask the operator. Choose the group before inviting people, and again after upgrading from a Studio version that admitted every organization member.
+- A group can only be chosen from the operator's own ArcGIS groups, but the operator need not stay a member afterwards. Anyone who can join the group can sign in and publish to Geoportal, so choose a group whose membership you control.
+- Membership comes from each person's own ArcGIS account. A person removed from the group is signed out on their next request after at most a minute and cannot sign in again. Privileged actions, such as changing connections or approving an MCP client, check live.
+- An ArcGIS outage never signs anyone out; Studio keeps existing sessions and checks again a minute later. A token that ArcGIS revoked is treated the same way until the Studio session expires.
+- The [Automation API](docs/AUTOMATION-API.md) and MCP clients pass the same gate. An MCP client token keeps the role it was approved with until it expires.
+- The group is part of Studio's identity settings: sealed in [encrypted storage](INSTALLATION.md#encrypted-storage-h2) when it is on, otherwise in the private `.studio-identity.json`. Change it here rather than by hand. Damaged settings make Studio refuse sign-in rather than admit anyone, until they are repaired.
+
 #### Who can add connections
 
 | Role | Who | Can |
 | --- | --- | --- |
-| Operator | The ArcGIS account that completed first-time setup | Everything an administrator can, and also choose the administrators, manage folder access and set up sources |
+| Operator | The ArcGIS account that completed first-time setup | Everything an administrator can, and also choose the publisher group and the administrators, manage folder access and set up sources |
 | Administrator | ArcGIS usernames and/or one ArcGIS group chosen by the operator | Add, edit and check Geoportal connections; review or dismiss member requests |
-| Member | Any other signed-in organization account | Use configured connections; request a new one |
+| Publisher | Members of the publisher group | Use configured connections; request a new one |
 
 Only the operator sees **Connections → Administrators**. Choose a group, name people
 (one ArcGIS username per line), tick the confirmation and select **Save administrators**.
@@ -307,7 +344,25 @@ Only the operator sees **Connections → Administrators**. Choose a group, name 
 - Studio checks the signed-in ArcGIS account and its group membership on every connection change. A new administrator sees the controls after reloading Studio or signing in again; a removed one is refused at their next change.
 - Authority comes only from this list and the person's own ArcGIS account. A Geoportal that reports an administrator role gives none, and Studio stores no passwords for this.
 - Administrators cannot change this list, folder access or source setup, and gain no Geoportal roles or publishing rights.
-- The list is the `administrators` entry in Studio's private `.studio-identity.json`. Change it here rather than by hand: a malformed entry makes Studio refuse sign-in until it is repaired.
+- The list is saved with the publisher group, sealed in encrypted storage when it is on, otherwise as the `administrators` entry in the private `.studio-identity.json`. Change it here rather than by hand: damaged settings make Studio refuse sign-in until they are repaired.
+
+#### Who owns sources and connections
+
+Each thing Studio saves has one named owner, shown where it is listed.
+
+| What | Owner | Who can see it |
+| --- | --- | --- |
+| A source added in **Sources** (server folder, Blob, S3 or STAC catalog) | The ArcGIS account that added it | That account. The operator and administrators can list every account's sources, read-only, under **Connections → All sources** |
+| A cloud storage key or SAS token | The account that entered it | No one once saved: it is encrypted for that account and never shown again |
+| A Geoportal connection | Shared: Studio records who added it and when | Everyone who can sign in can use it. The operator and administrators change it |
+| Items Studio creates in Geoportal | The Geoportal account that published them | Geoportal's own access controls decide |
+| Background work, import history and saved drafts | The account that started or saved them | That account |
+
+- **All sources** shows each source's name, type, location, owner and dates, and nothing else. It never shows keys, and it cannot edit another account's source. Publishers do not see it and can list only their own sources.
+- A source saved before Studio recorded owners shows "not recorded yet" until its account next loads its sources in Studio, which then records that account as the owner.
+- A connection added before Studio recorded who adds connections shows "Added before Studio recorded who adds connections."
+- An account can save up to 20 sources.
+- Publishing runs as the Geoportal account that signed in. Studio assigns newly created, unowned items to that account through Geoportal's ownership API and never reassigns existing items.
 
 ## Run without a Studio container
 
@@ -315,8 +370,15 @@ A prebuilt package can run on Node.js 24.
 The extraction worker still requires Docker with Linux containers.
 
 See [native/package installation](INSTALLATION.md#native-or-package-installation).
-Native Windows paths and UNC shares are supported by the path code.
-Real Windows deployment still needs an acceptance test.
+Encrypted storage needs the JDK 21 and H2 jar that the Docker image already contains;
+the installation guide lists the settings.
+
+On Windows, Docker Desktop with WSL2 is the supported route. Native Windows
+(Node.js 24, JDK 21 and the H2 jar) accepts drive-letter and UNC folder paths, compares
+them without regard to case, and treats Ctrl+C, Ctrl+Break and closing the console as
+shutdown requests. Windows cannot enforce file permissions for Studio, so the operator
+must restrict the state folder and key file. The Windows runtime has not been run end
+to end, so run an acceptance test first. See [Windows](INSTALLATION.md#windows).
 
 ## Keep your data
 
@@ -325,9 +387,19 @@ Back it up before replacing a deployment.
 Do not use `docker compose down -v` unless you intend to delete that state.
 Original imagery is mounted read-only.
 
+Connections, cloud keys, sign-in settings, registered sources, receipts, drafts and
+background work live in an [encrypted H2 database](INSTALLATION.md#encrypted-storage-h2)
+in that volume. The default image turns it on. Keep its key apart from the volume
+(a Compose secret, an environment value or Azure Key Vault); a generated key file
+next to the data only stops a stolen database file, not a copy of the whole volume.
+Back the key up with your secrets: without it the database cannot be read, and Studio
+refuses to start with a different key instead of hiding the stored data. Take a snapshot
+of the state volume before the first start of this release, because that start moves
+the earlier connection, key and receipt files into the database and then removes them.
+
 For a clean installation, use a new Compose project name.
 Keep the old deployment for rollback. Do not copy its sign-in or schedule settings.
-Saved browser drafts are separate from server state. With [H2 enabled](INSTALLATION.md#optional-account-draft-storage-h2),
+Saved browser drafts are separate from server state. With [encrypted storage](INSTALLATION.md#encrypted-storage-h2) on,
 **Sources → Account workspace backup** also lets a signed-in user explicitly save
 or load one account copy. Loading replaces the current tab, not the device save.
 See [upgrades and rollback](INSTALLATION.md#upgrades-and-rollback).
@@ -368,10 +440,9 @@ output, runtime state and machine-specific configurations are excluded by
 Restore removed dependencies with `npm ci`; regenerate validation builds with
 `npm run build:check`. Deployment archives are local artifacts, not standalone
 source distributions: an incremental patch can depend on an existing base image.
-Studio is a standalone contribution to Geoportal Server Catalog under the
-[repository's Apache 2.0 license](https://github.com/Esri/geoportal-server-catalog/blob/master/LICENSE.txt).
-Bundled sample imagery and STAC artwork retain their documented licenses and
-attribution.
+Choose the destination repository and confirm its contribution and licensing
+requirements before pushing. No project-wide license has been declared here;
+the third-party sample and branding attributions do not license Studio's code.
 
 ## More information
 

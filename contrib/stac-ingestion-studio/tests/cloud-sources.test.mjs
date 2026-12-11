@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createServer } from "node:http";
 import { createImageryLinks } from "../server/imagery-links.mjs";
 import { createCloudSources } from "../server/cloud-sources.mjs";
+import { createJobs } from "../server/jobs.mjs";
 import { createSdmaSource } from "../server/sdma-source.mjs";
 import { createSources, SourceError, validateSourceConfig } from "../server/sources.mjs";
 
@@ -498,4 +499,156 @@ test("static STAC catalog crawl is dispatched to the configured crawler behind t
   let status;
   await noCrawler(req, { writeHead(value) { status = value; }, end() {} }, new URL("https://studio.example.test/api/sources/stac-crawl"));
   assert.equal(status, 503);
+});
+
+function backgroundHarness({ crawl, check, withJobs = true, jobsStub } = {}) {
+  const jobsReady = jobsStub ? Promise.resolve(jobsStub) : withJobs ? createJobs({ sweepMs: 0, log: () => {} }) : Promise.resolve(undefined);
+  return jobsReady.then(jobs => {
+    const handler = createCloudSources({
+      identity: { authorize: async req => { req.studioAccount = { key: req.headers["x-account"] || "org:reader", username: "reader" };
+        return { username: "reader", csrf: "csrf" }; } },
+      targets: () => [], defaultTarget: () => undefined, sources: {}, ...(jobs ? { jobs } : {}), staticStac: { crawl, check }
+    });
+    async function request(input, { csrf = "csrf", account } = {}) {
+      const req = Readable.from([Buffer.from(JSON.stringify(input))]);
+      req.method = "POST"; req.headers = { "content-type": "application/json", "x-studio-csrf": csrf, ...(account ? { "x-account": account } : {}) };
+      let status, result;
+      await handler(req, { writeHead(value) { status = value; }, end(value) { result = JSON.parse(value); } },
+        new URL("https://studio.example.test/api/sources/stac-crawl"));
+      return { status, result };
+    }
+    return { jobs, request };
+  });
+}
+const gate = () => { let open; const promise = new Promise(resolve => { open = resolve; }); return { promise, open }; };
+const finished = async (jobs, account, id) => {
+  for (let attempt = 0; attempt < 500; attempt++) {
+    if (jobs.list(account).find(job => job.id === id)?.state !== "running") return;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  throw new Error("The harvest never finished.");
+};
+const background = { url: "https://example.test/catalog.json", consent: true, background: true };
+
+test("a STAC crawl can run in the background: it answers at once, reports progress to its owner, and keeps its result", async () => {
+  const release = gate();
+  let options, checked;
+  const { jobs, request } = await backgroundHarness({
+    check: url => { checked = url; },
+    crawl: async (url, given) => {
+      options = given;
+      given.onProgress({ documents: 0, items: 0 });
+      given.onProgress({ documents: 500, items: 40 });
+      await release.promise;
+      given.onProgress({ documents: 512, items: 44 });
+      return { items: [{ id: "a" }], itemCount: 44, documentsFetched: 512, truncated: true,
+        truncationReason: "The crawl reached its time limit. Narrow the source URL." };
+    }
+  });
+  const started = await request({ ...background, name: "Survey" });
+  assert.equal(started.status, 202);
+  assert.equal(checked, background.url, "the address is checked before anything is queued");
+  assert.equal(started.result.job.state, "running");
+  assert.equal(started.result.job.kind, "harvest");
+  assert.equal(started.result.job.title, 'Read STAC catalog "Survey"');
+  assert.deepEqual(started.result.job.meta, { url: background.url, name: "Survey" });
+  assert.ok(!("owner" in started.result.job));
+  assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(options.timeoutMs, 20 * 60e3, "a background read may take far longer than a page waits");
+  assert.deepEqual(jobs.list("org:reader")[0].progress, { done: 500, unit: "documents", note: "40 items found" });
+  assert.deepEqual(jobs.list("org:other"), []);
+  release.open();
+  await finished(jobs, "org:reader", started.result.job.id);
+  const [job] = jobs.list("org:reader");
+  assert.equal(job.state, "completed");
+  assert.match(job.outcome, /44 items in 512 documents/);
+  assert.match(job.outcome, /time limit/);
+  assert.equal((await jobs.result("org:reader", job.id)).itemCount, 44);
+  const events = jobs.poll("org:reader", {}).jobs[0].events.map(event => event.message);
+  assert.ok(events.some(message => /500 documents/.test(message)), "a milestone every 500 documents");
+  assert.ok(events.length <= 6, "not one event per document");
+  await jobs.close();
+});
+
+test("a background crawl title falls back to the host name, and a failed crawl shows only a safe reason", async () => {
+  const outcomes = [new SourceError(502, "Could not reach the public STAC source."), new TypeError("/srv/secret exploded")];
+  const { jobs, request } = await backgroundHarness({ crawl: async () => { throw outcomes.shift(); } });
+  const first = await request(background), second = await request(background);
+  assert.equal(first.result.job.title, 'Read STAC catalog "example.test"');
+  await finished(jobs, "org:reader", first.result.job.id); await finished(jobs, "org:reader", second.result.job.id);
+  const byId = Object.fromEntries(jobs.list("org:reader").map(job => [job.id, job]));
+  assert.equal(byId[first.result.job.id].state, "failed");
+  assert.equal(byId[first.result.job.id].outcome, "Could not reach the public STAC source.");
+  assert.equal(byId[second.result.job.id].state, "failed");
+  assert.doesNotMatch(byId[second.result.job.id].outcome, /secret/);
+  await jobs.close();
+});
+
+test("a background read that finds more items than one review holds says so while the user is still in the Log", async () => {
+  const { jobs, request } = await backgroundHarness({
+    crawl: async url => ({ items: [], itemCount: url.endsWith("/over.json") ? 501 : 500, documentsFetched: 40, truncated: false })
+  });
+  const fits = await request({ ...background, url: "https://example.test/fits.json" });
+  const over = await request({ ...background, url: "https://example.test/over.json" });
+  await finished(jobs, "org:reader", fits.result.job.id); await finished(jobs, "org:reader", over.result.job.id);
+  const byId = Object.fromEntries(jobs.list("org:reader").map(job => [job.id, job]));
+  assert.equal(byId[fits.result.job.id].outcome, "Found 500 items in 40 documents.");
+  assert.equal(byId[over.result.job.id].outcome,
+    "Found 501 items in 40 documents. Studio reviews up to 500 items at once; narrow the catalog or collection URL before reviewing.");
+  await jobs.close();
+});
+
+test("a background crawl is refused before anything is queued when the request or address is wrong", async () => {
+  const { jobs, request } = await backgroundHarness({ crawl: async () => assert.fail("must not crawl"),
+    check: url => { if (url.includes("bad")) throw new SourceError(400, "Provide a stable public HTTPS STAC catalog."); } });
+  assert.equal((await request({ ...background, url: "https://example.test/bad.json" })).status, 400);
+  assert.equal((await request({ ...background, background: "yes" })).status, 400);
+  assert.equal((await request({ ...background, consent: undefined })).status, 400);
+  assert.equal((await request({ ...background, extra: 1 })).status, 400);
+  assert.equal((await request({ ...background, name: "" })).status, 400);
+  assert.equal((await request({ ...background, name: "x".repeat(81) })).status, 400);
+  assert.equal((await request({ ...background, name: "line\nbreak" })).status, 400);
+  assert.equal((await request({ ...background, name: 7 })).status, 400);
+  assert.equal((await request({ url: background.url, consent: true, name: "No background flag" })).status, 400);
+  assert.equal((await request(background, { csrf: "wrong" })).status, 403);
+  assert.deepEqual(jobs.list("org:reader"), []);
+  await jobs.close();
+  const none = await backgroundHarness({ crawl: async () => assert.fail("must not crawl"), withJobs: false });
+  assert.equal((await none.request(background)).status, 503);
+});
+
+test("background and direct crawls share the two-harvest limit, and a finished crawl frees its place", async () => {
+  const release = gate();
+  const { jobs, request } = await backgroundHarness({ crawl: async () => { await release.promise; return { items: [], itemCount: 0, documentsFetched: 1, truncated: false }; } });
+  const one = await request(background), two = await request(background);
+  assert.deepEqual([one.status, two.status], [202, 202]);
+  const third = await request(background);
+  assert.equal(third.status, 429);
+  assert.equal((await request({ url: background.url, consent: true })).status, 429, "a direct read counts too");
+  assert.equal(jobs.list("org:reader").length, 2);
+  release.open();
+  await finished(jobs, "org:reader", one.result.job.id); await finished(jobs, "org:reader", two.result.job.id);
+  assert.equal((await request(background)).status, 202);
+  await jobs.close();
+});
+
+test("a background crawl that cannot be queued gives its place back", async () => {
+  const { request } = await backgroundHarness({ crawl: async () => assert.fail("must not crawl"),
+    jobsStub: { start() { throw new Error("vault offline"); } } });
+  for (let attempt = 0; attempt < 4; attempt++) assert.equal((await request(background)).status, 503, `attempt ${attempt}`);
+});
+
+test("cancelling a background crawl stops it and frees its place", async () => {
+  let aborted = false;
+  const { jobs, request } = await backgroundHarness({ crawl: (url, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener("abort", () => { aborted = true; reject(new SourceError(409, "The crawl was cancelled.")); });
+  }) });
+  const first = await request(background), second = await request(background);
+  jobs.cancel("org:reader", first.result.job.id);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(aborted, true);
+  assert.equal(jobs.list("org:reader").find(job => job.id === first.result.job.id).state, "cancelled");
+  assert.equal((await request(background)).status, 202, "the cancelled crawl no longer holds one of the two places");
+  jobs.cancel("org:reader", second.result.job.id);
+  await jobs.close();
 });

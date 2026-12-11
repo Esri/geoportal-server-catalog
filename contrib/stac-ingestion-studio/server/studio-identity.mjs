@@ -1,7 +1,10 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile, writeFile, mkdir, readdir, rm, link, rename, realpath } from "node:fs/promises";
 import { resolve, dirname, join, basename, relative, isAbsolute, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { AuthenticationError, StudioSessionRequired, createBrowserAuthentication, providerJson, resolveAppPath, validateAuthentication } from "./geoportal-auth.mjs";
+import { fileDocument } from "./document-store.mjs";
+import { VaultError } from "./vault.mjs";
 import { assetGroupIds } from "../src/asset-policy.ts";
 
 const cookieName = "__Host-studio-arcgis";
@@ -23,6 +26,14 @@ function validateAdministrators(value) {
     throw new Error("Invalid Studio ArcGIS identity settings.");
   return { usernames: [...value.usernames], ...(group ? { group: { id: group.id, title: group.title } } : {}) };
 }
+// Publishers are the members of one ArcGIS group of Studio's own organization; the operator alone chooses it.
+function validatePublishers(value) {
+  const group = value?.group;
+  if (!value || typeof value !== "object" || Array.isArray(value) || !group || typeof group !== "object"
+    || !groupPattern.test(group.id) || typeof group.title !== "string" || group.title.length > 200)
+    throw new Error("Invalid Studio ArcGIS identity settings.");
+  return { group: { id: group.id, title: group.title } };
+}
 function validate(value) {
   if (!value || value.version !== 1 || !uuid.test(value.id)
     || typeof value.ownerUsername !== "string" || !usernamePattern.test(value.ownerUsername)
@@ -30,13 +41,55 @@ function validate(value) {
     throw new Error("Invalid Studio ArcGIS identity settings.");
   const authentication = validateAuthentication({ method: "arcgis-oauth", portalUrl: value.portalUrl, clientId: value.clientId });
   const administrators = value.administrators === undefined ? undefined : validateAdministrators(value.administrators);
+  const publishers = value.publishers === undefined ? undefined : validatePublishers(value.publishers);
   return { version: 1, id: value.id, portalUrl: authentication.portalUrl, clientId: authentication.clientId,
     ownerUsername: value.ownerUsername, ...(value.organizationId ? { organizationId: value.organizationId } : {}),
-    ...(administrators ? { administrators } : {}) };
+    ...(administrators ? { administrators } : {}), ...(publishers ? { publishers } : {}) };
 }
 async function readConfiguration(file) {
   try { return validate(JSON.parse(await readFile(file, "utf8"))); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
+}
+const identityNamespace = "identity", identityRow = "configuration";
+// With encrypted storage the whole configuration, including who may administer and publish, is sealed there. The private
+// file keeps only these identifying fields, so the offline setup command can tell Studio is configured and editing the file grants nothing.
+const identifying = ({ version, id, portalUrl, clientId, ownerUsername, organizationId }) =>
+  ({ version, id, portalUrl, clientId, ownerUsername, organizationId });
+// Encrypted storage wins whenever it holds a configuration. Before that, the file is the only copy, as in deployments
+// without encrypted storage, so a damaged sealed row never falls back to the file.
+async function readSaved(file, vault) {
+  if (!vault) return readConfiguration(file);
+  let saved;
+  try { saved = await vault.get(identityNamespace, identityRow); }
+  catch (error) {
+    if (error instanceof VaultError)
+      throw new AuthenticationError(503, "Studio's saved identity settings could not be read. Ask the operator to inspect Studio's encrypted storage.");
+    throw error;
+  }
+  return saved === undefined ? readConfiguration(file) : validate(saved);
+}
+// These fields change only when the organization is bound, so saving settings normally leaves the file alone.
+async function writeMarker(files, saved) {
+  const marker = identifying(saved), current = await files.read().catch(() => undefined);
+  if (JSON.stringify(current) !== JSON.stringify(marker)) await files.write(marker);
+}
+// A bound configuration saved before encrypted storage moves into it once: sealed, read back, and only then is the file
+// reduced to its identifying fields. One that is not bound yet stays in the file and moves at the first sign-in.
+// A damaged sealed row is an error here, never something to repair from the file.
+export async function migrateIdentityConfiguration(file, vault) {
+  const files = fileDocument(file, { space: 2 });
+  let saved = await vault.get(identityNamespace, identityRow), migrated = false;
+  if (saved === undefined) {
+    const legacy = await readConfiguration(file);
+    if (!legacy?.organizationId) return { migrated };
+    await vault.insert(identityNamespace, identityRow, legacy);
+    saved = await vault.get(identityNamespace, identityRow);
+    if (!isDeepStrictEqual(saved, legacy))
+      throw new Error("Studio could not verify its identity settings in encrypted storage. The file was left unchanged.");
+    migrated = true;
+  }
+  await writeMarker(files, validate(saved));
+  return { migrated };
 }
 async function readSetupCode(file) {
   let value;
@@ -86,12 +139,12 @@ async function assertPrivateIdentityStorage(file, publicDirectory) {
   }
 }
 export async function initializeIdentitySetup(file, {
-  rotate = false, now = Date.now(), publicDirectory = resolve(process.env.STUDIO_DIST || "dist")
+  rotate = false, now = Date.now(), publicDirectory = resolve(process.env.STUDIO_DIST || "dist"), vault
 } = {}) {
   await assertPrivateIdentityStorage(file, publicDirectory);
-  if (!rotate && await readConfiguration(file)) return { configured: true };
+  if (!rotate && await readSaved(file, vault)) return { configured: true };
   return withSetupLock(file, async () => {
-    if (await readConfiguration(file)) {
+    if (await readSaved(file, vault)) {
       if (rotate) throw new Error("Studio is configured; a setup code cannot replace its operator or ArcGIS provider.");
       return { configured: true };
     }
@@ -181,8 +234,23 @@ async function body(req) {
 }
 export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, dependencies = {}) {
   const now = dependencies.now || Date.now, fetcher = dependencies.fetch || fetch;
+  const vault = dependencies.vault, files = fileDocument(file, { space: 2 });
   const sessions = new Map(), installers = new Map(), attempts = new Map();
-  let configuration = null, browser = null, bindingOrganization = false, savingAdministrators = false;
+  let configuration = null, browser = null, bindingOrganization = false, savingSettings = false;
+  // The first write is exclusive, so simultaneous installers can never replace each other's configuration.
+  async function installSaved(candidate) {
+    if (!vault) return installConfiguration(file, candidate);
+    const installed = validate(candidate);
+    if (!await vault.insert(identityNamespace, identityRow, installed))
+      throw new AuthenticationError(409, "Studio is already configured.");
+    await files.write(identifying(installed));
+  }
+  async function writeSaved(updated) {
+    const saved = validate(updated);
+    if (!vault) return files.write(saved);
+    await vault.put(identityNamespace, identityRow, saved);
+    await writeMarker(files, saved);
+  }
   // publicOrigin is only validated as an exact HTTPS origin inside refresh(); descriptor() and
   // setup can run before that, so fall back to no prefix rather than throwing on a bad/missing origin.
   function appPath() {
@@ -209,7 +277,7 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
       throw new AuthenticationError(429, "Too many Studio sign-in/setup attempts. Wait a minute.");
     attempts.set(ip, [...recent, now()]);
   }
-  function account(user) {
+  function identify(user) {
     if (typeof user.username !== "string" || !user.username || user.username.length > 200
       || user.disabled === true || typeof user.orgId !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(user.orgId))
       throw new AuthenticationError(403, "An active ArcGIS organization account is required for Studio.");
@@ -218,6 +286,17 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
     const isOwner = user.username.toLowerCase() === configuration.ownerUsername.toLowerCase();
     return { username: user.username, orgId: user.orgId, isOwner, isAdmin: isOwner || administrator(user) };
   }
+  // Studio admits its operator, its administrators and the members of the publisher group the operator chose.
+  // With no group chosen only the first two can sign in, so a deployment never opens itself to the whole organization.
+  function admit(identified, user) {
+    const group = configuration.publishers?.group;
+    if (!identified.isAdmin && !(group && Array.isArray(user.groups) && user.groups.some(entry => entry?.id === group.id)))
+      throw new AuthenticationError(403, group
+        ? `Studio is limited to members of its publisher group, and ${identified.username} is not one. Ask the Studio operator (${configuration.ownerUsername}) to add this account to the group.`
+        : `Studio's publisher group has not been set up yet, so only the operator and administrators can sign in. Ask the Studio operator (${configuration.ownerUsername}) to choose the publisher group.`);
+    return { ...identified, role: identified.isOwner ? "operator" : identified.isAdmin ? "administrator" : "publisher" };
+  }
+  function account(user) { return admit(identify(user), user); }
   // Membership is read from the provider response for this account's own token, so removing someone from the
   // group or the list revokes access on their next privileged request.
   function administrator(user) {
@@ -244,15 +323,13 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
         throw new AuthenticationError(403, "The operator username matches, but ArcGIS did not return a valid organization ID. Studio could not establish organization membership; contact the deployment administrator.");
       if (bindingOrganization) throw new AuthenticationError(409, "Operator verification is already in progress. Try again.");
       bindingOrganization = true;
-      const temporary = `${file}.${randomUUID()}.tmp`;
       try {
-        const current = await readConfiguration(file);
+        const current = await readSaved(file, vault);
         if (current?.id !== configuration.id) throw new AuthenticationError(409, "Studio identity configuration changed. Start again.");
         const updated = { ...current, organizationId: user.orgId, ownerUsername: user.username };
-        await writeFile(temporary, JSON.stringify(updated, null, 2), { flag: "wx", mode: 0o600 });
-        await rename(temporary, file);
+        await writeSaved(updated);
         configuration = updated;
-      } finally { bindingOrganization = false; await rm(temporary, { force: true }); }
+      } finally { bindingOrganization = false; }
     }
     // createSession evaluates the account again from this result, so the provider's group list must travel with it.
     return { ...account(user), groups: Array.isArray(user.groups) ? user.groups : [] };
@@ -303,13 +380,13 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
     } : {}) });
   function publicSession(session) {
     return { ...descriptor(), signedIn: true, username: session.username, isOwner: session.isOwner,
-      isAdmin: session.isAdmin, csrf: session.csrf, expiresAt: new Date(session.expires).toISOString() };
+      isAdmin: session.isAdmin, role: session.role, csrf: session.csrf, expiresAt: new Date(session.expires).toISOString() };
   }
   function createSession(req, res, user, authorization) {
     const verified = account(user);
     sessions.delete(cookie(req));
     const id = randomBytes(32).toString("hex"), csrf = randomBytes(24).toString("hex");
-    const session = { ...verified, authorization, csrf, expires: authorization.expires };
+    const session = { ...verified, authorization, csrf, expires: authorization.expires, checkedAt: now() };
     sessions.set(id, session);
     const previous = res.getHeader("Set-Cookie");
     res.setHeader("Set-Cookie", [...(previous ? Array.isArray(previous) ? previous : [previous] : []),
@@ -340,7 +417,7 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
   }
   async function checkInstallerCurrent(installer) {
     const code = await readSetupCode(file);
-    if (await readConfiguration(file)) throw new AuthenticationError(409, "Studio is already configured.");
+    if (await readSaved(file, vault)) throw new AuthenticationError(409, "Studio is already configured.");
     if (!code || code.id !== installer.setupId || code.expires <= now() || installer.expires <= now()
       || ![...installers.values()].includes(installer))
       throw new AuthenticationError(401, "Setup authorization expired or changed; unlock setup again.");
@@ -377,7 +454,7 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
   async function refresh() {
     if (!publicOrigin || new URL(publicOrigin).protocol !== "https:" || new URL(publicOrigin).origin !== publicOrigin)
       throw new AuthenticationError(503, "The operator must configure Studio's exact HTTPS public origin before ArcGIS setup.");
-    const saved = await readConfiguration(file);
+    const saved = await readSaved(file, vault);
     if (saved?.id !== configuration?.id || saved?.portalUrl !== configuration?.portalUrl
       || saved?.clientId !== configuration?.clientId
       || saved?.ownerUsername.toLowerCase() !== configuration?.ownerUsername.toLowerCase()) {
@@ -396,25 +473,57 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
   async function revalidate(session) {
     const user = await providerJson(fetcher, `${configuration.portalUrl}/sharing/rest/community/self`,
       { f: "json" }, "Studio ArcGIS identity verification", session.authorization.value);
-    const current = account(user);
-    if (current.username !== session.username || current.orgId !== session.orgId)
+    const identified = identify(user);
+    if (identified.username !== session.username || identified.orgId !== session.orgId)
       throw new StudioSessionRequired("Studio ArcGIS identity changed. Sign in again.");
+    const current = admit(identified, user);
     session.isOwner = current.isOwner;
     session.isAdmin = current.isAdmin;
+    session.role = current.role;
+    session.checkedAt = now();
     session.groups = Array.isArray(user.groups) ? user.groups.filter(group =>
       /^[a-f0-9]{32}$/.test(group?.id) && typeof group.title === "string")
       .map(group => ({ id: group.id, title: group.title })) : [];
     return session;
   }
+  // Ordinary requests do not revalidate, so this catches a removed publisher within a minute. An ArcGIS outage is not a
+  // removal: the session continues, and the check is not repeated until the next minute.
+  const recheckInterval = 60000;
+  async function recheck(req, session) {
+    session.rechecking ||= revalidate(session).catch(error => {
+      if (error.status !== 502) throw error;
+      session.checkedAt = now();
+    }).finally(() => { session.rechecking = undefined; });
+    try { await session.rechecking; }
+    catch (error) {
+      if (!(error instanceof AuthenticationError)) throw error;
+      sessions.delete(cookie(req));
+      throw error instanceof StudioSessionRequired ? error : new StudioSessionRequired(error.message);
+    }
+  }
   const administratorSettings = () => ({ usernames: [...(configuration.administrators?.usernames || [])],
     group: configuration.administrators?.group || null, limit: administratorLimit });
-  async function ownerSession(req, mutating) {
+  const publisherSettings = () => ({ group: configuration.publishers?.group || null });
+  const publishersDenial = "Only the Studio operator can choose who may sign in to Studio.";
+  async function ownerSession(req, mutating, message = "Only the Studio operator can choose who administers connections.") {
     const session = sessionFor(req);
     if (mutating && req.headers["x-studio-csrf"] !== session.csrf)
       throw new AuthenticationError(403, "Invalid Studio setup request token.");
     await revalidate(session);
-    if (!session.isOwner) throw new AuthenticationError(403, "Only the Studio operator can choose who administers connections.");
+    if (!session.isOwner) throw new AuthenticationError(403, message);
     return session;
+  }
+  // One writer at a time, so changes to different settings cannot overwrite each other.
+  async function updateConfiguration(change) {
+    if (savingSettings) throw new AuthenticationError(409, "Studio identity settings are already being saved. Try again.");
+    savingSettings = true;
+    try {
+      const current = { ...await readSaved(file, vault) };
+      if (current.id !== configuration.id) throw new AuthenticationError(409, "Studio identity configuration changed. Reload and try again.");
+      const updated = validate(change(current));
+      await writeSaved(updated);
+      configuration = updated;
+    } finally { savingSettings = false; }
   }
   // Replaces the whole delegated list. The operator stays an administrator without being listed, so this cannot lock them out.
   async function saveAdministrators(session, input) {
@@ -440,19 +549,32 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
     }
     if ((usernames.length || group) && input.confirm !== true)
       throw new AuthenticationError(400, "Confirm that these people can add and edit Geoportal connections for everyone using Studio.");
-    if (savingAdministrators) throw new AuthenticationError(409, "Administrator settings are already being saved. Try again.");
-    savingAdministrators = true;
-    const temporary = `${file}.${randomUUID()}.tmp`;
-    try {
-      const current = { ...await readConfiguration(file) };
+    await updateConfiguration(current => {
       delete current.administrators;
-      if (current.id !== configuration.id) throw new AuthenticationError(409, "Studio identity configuration changed. Reload and try again.");
-      const updated = validate({ ...current, ...(usernames.length || group ? { administrators: { usernames, ...(group ? { group } : {}) } } : {}) });
-      await writeFile(temporary, JSON.stringify(updated, null, 2), { flag: "wx", mode: 0o600 });
-      await rename(temporary, file);
-      configuration = updated;
-    } finally { savingAdministrators = false; await rm(temporary, { force: true }); }
+      return { ...current, ...(usernames.length || group ? { administrators: { usernames, ...(group ? { group } : {}) } } : {}) };
+    });
     return administratorSettings();
+  }
+  // The group is the audience: everyone in it can sign in to Studio and publish with their own ArcGIS identity.
+  async function savePublishers(session, input) {
+    if (Object.keys(input).some(key => !["groupId", "confirm"].includes(key)) || !("groupId" in input)
+      || input.groupId !== null && typeof input.groupId !== "string")
+      throw new AuthenticationError(400, "Send the publisher group, or null to remove it.");
+    let group;
+    if (input.groupId !== null) {
+      // Keeping the saved group needs no membership; choosing a new one is limited to the operator's own ArcGIS groups.
+      const known = configuration.publishers?.group?.id === input.groupId
+        ? configuration.publishers.group : session.groups.find(entry => entry.id === input.groupId);
+      if (!known) throw new AuthenticationError(403, "Choose a group you currently belong to in Studio's ArcGIS organization.");
+      if (input.confirm !== true)
+        throw new AuthenticationError(400, "Confirm that everyone in this group can sign in to Studio and publish to Geoportal.");
+      group = { id: known.id, title: known.title.slice(0, 200) };
+    }
+    await updateConfiguration(current => {
+      delete current.publishers;
+      return { ...current, ...(group ? { publishers: { group } } : {}) };
+    });
+    return publisherSettings();
   }
   return {
     registration() { return configuration ? { method: "arcgis-oauth", portalUrl: configuration.portalUrl, clientId: configuration.clientId } : null; },
@@ -497,9 +619,10 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
           throw new AuthenticationError(401, "Sign in to Studio again before connecting to Geoportal.");
         const user = await providerJson(fetcher, `${configuration.portalUrl}/sharing/rest/community/self`,
           { f: "json" }, "Studio ArcGIS identity verification", principal.authorization.value);
-        const current = account(user);
-        if (current.username !== principal.username || current.orgId !== principal.orgId)
+        const identified = identify(user);
+        if (identified.username !== principal.username || identified.orgId !== principal.orgId)
           throw new AuthenticationError(401, "ArcGIS token identity changed. Sign in again.");
+        admit(identified, user);
         return connect({ ...principal.authorization }, principal.username);
       }
       const session = sessionFor(req);
@@ -520,10 +643,11 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
       if (sessionFor(req) !== session)
         throw new AuthenticationError(401, "Studio sign-in changed. Sign in again.");
       return { username: session.username, orgId: session.orgId, isOwner: session.isOwner, isAdmin: session.isAdmin,
-        authorization: { ...session.authorization }, expires: session.expires };
+        role: session.role, authorization: { ...session.authorization }, expires: session.expires };
     },
     // requirement: false (any signed-in account), "admin" (Geoportal connection managers) or true (the operator only).
-    async authorize(req, requirement = false) {
+    // denial replaces the default refusal message when the request is not about connections.
+    async authorize(req, requirement = false, denial) {
       await refresh();
       const session = req.studioBearerPrincipal || sessionFor(req);
       if (session.expires <= now() || session.orgId !== configuration.organizationId)
@@ -534,10 +658,10 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
         if (req.headers["x-studio-csrf"] !== session.csrf) throw new AuthenticationError(403, "Invalid Studio setup request token.");
         await revalidate(session);
         if (requirement === "admin" ? !session.isAdmin : !session.isOwner)
-          throw new AuthenticationError(403, requirement === "admin"
+          throw new AuthenticationError(403, denial || (requirement === "admin"
             ? "Only Studio administrators can change shared connections."
-            : "Only the Studio operator can change shared connections.");
-      }
+            : "Only the Studio operator can change shared connections."));
+      } else if (!req.studioBearerPrincipal && (session.checkedAt || 0) + recheckInterval <= now()) await recheck(req, session);
       req.studioAccount = { key: `${session.orgId}:${session.username}`, username: session.username };
       return publicSession(session);
     },
@@ -553,6 +677,10 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
         if (req.method === "GET" && action === "administrators") {
           const session = await ownerSession(req, false);
           json(res, 200, { ...administratorSettings(), groups: session.groups }); return;
+        }
+        if (req.method === "GET" && action === "publishers") {
+          const session = await ownerSession(req, false, publishersDenial);
+          json(res, 200, { ...publisherSettings(), groups: session.groups }); return;
         }
         if (req.method === "GET" && action === "session") {
           let session;
@@ -649,7 +777,7 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
             await checkInstallerCurrent(installer);
             if (installer.verified !== verified || installer.candidate !== candidate || verified.authorization.expires <= now())
               throw new AuthenticationError(409, "ArcGIS verification changed. Verify again before finishing setup.");
-            await installConfiguration(file, { ...candidate, version: 1, id: randomUUID(),
+            await installSaved({ ...candidate, version: 1, id: randomUUID(),
               ownerUsername: user.username, organizationId: user.orgId });
           });
           clearInstallers();
@@ -676,6 +804,10 @@ export function createStudioIdentity({ file, publicOrigin, publicAppUrl }, depen
         if (action === "administrators") {
           const session = await ownerSession(req, true);
           json(res, 200, await saveAdministrators(session, input)); return;
+        }
+        if (action === "publishers") {
+          const session = await ownerSession(req, true, publishersDenial);
+          json(res, 200, await savePublishers(session, input)); return;
         }
         throw new AuthenticationError(404, "Unknown Studio identity operation.");
       } catch (error) {

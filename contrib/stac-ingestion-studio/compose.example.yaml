@@ -8,7 +8,10 @@ services:
     environment:
       STUDIO_PUBLIC_ORIGIN: "${STUDIO_PUBLIC_ORIGIN:?Set the exact HTTPS origin}"
       STUDIO_SOURCES_CONFIG: /config/sources.json
+      # Encrypted storage is on by default. For a real deployment keep its key off the
+      # state volume with a Compose secret: INSTALLATION.md, "Encrypted storage (H2)", Docker.
     volumes:
+      # Keep /state a named volume: Studio refuses an H2 directory that is not private to its user.
       - studio-state:/state
       # Public release trees only; keep across image replacements and rollbacks.
       - studio-assets:/assets

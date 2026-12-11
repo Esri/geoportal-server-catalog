@@ -336,6 +336,8 @@ export async function createAutomation(config, dependencies) {
   }
   return {
     status, setEnabled, tick, create, remove,
+    // Ownership-agnostic: one workflow may keep a collection on a destination, and it may belong to another account.
+    covers: (target, collectionId) => config.workflows.some(w => w.targetId === target && w.collection.id === collectionId),
     start() {
       if (timer) return;
       timer = setInterval(() => { void tick().catch(error => console.error("Automatic worker persistence failed:", error.name)); }, 15000);

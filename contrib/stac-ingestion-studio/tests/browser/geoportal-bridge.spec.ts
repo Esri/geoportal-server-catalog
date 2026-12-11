@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const origin = "https://geoportal-bridge.test";
 const prefix = "/geoportal/studio-assets/";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQiJoGAAGWAQl3aPEZAAAAAElFTkSuQmCC", "base64");
 const fixture = `
 window.bridgeSignedIn = true;
 window.bridgeLoggedOut = false;
@@ -44,10 +44,13 @@ test("Geoportal bridge restores private previews and downloads originals without
     }
   });
   await page.goto(origin + "/geoportal/");
+  await page.clock.install();
   await page.addScriptTag({ content: fixture });
   await page.addScriptTag({ content: await readFile("integrations/geoportal/studio-assets.js", "utf8") });
   await page.evaluate("window.AppContext.appUser.whenAppStarted()");
   await expect(page.getByAltText("Private preview")).toHaveJSProperty("naturalWidth", 1);
+  await page.clock.fastForward(286000);
+  await expect.poll(() => methods.length).toBe(2);
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download original" }).click();
   const download = await downloading;
@@ -63,7 +66,7 @@ test("Geoportal bridge restores private previews and downloads originals without
   await page.evaluate("window.AppContext.appUser.signOut()");
   expect(await page.evaluate("window.bridgeLoggedOut")).toBe(true);
   await expect(page.getByAltText("Private preview")).not.toHaveAttribute("src");
-  expect(methods).toEqual(["POST", "POST", "POST", "DELETE"]);
+  expect(methods).toEqual(["POST", "POST", "POST", "POST", "DELETE"]);
 });
 
 test("Geoportal bridge reports missing sign-in without opening Studio or attempting asset access", async ({ page }) => {

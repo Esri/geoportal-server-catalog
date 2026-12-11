@@ -145,9 +145,9 @@ export function automationTools() {
   }));
 }
 
-export function createAutomationApi({ identity, geoportal, cloudSources, publicOrigin, publicAppUrl, mcpClientFile }) {
+export function createAutomationApi({ identity, geoportal, cloudSources, publicOrigin, publicAppUrl, mcpClientFile, mcpStore }) {
   const mcpOAuth = createMcpOAuth({ identity, publicOrigin, publicAppUrl,
-    ...(mcpClientFile ? { clientFile: mcpClientFile } : {}) });
+    ...(mcpClientFile ? { clientFile: mcpClientFile } : {}), ...(mcpStore ? { store: mcpStore } : {}) });
   const publisherSessions = new Map();
   async function publisherSession(req, targetId) {
     const key = `${targetId}:${req.studioAccount.key}`;

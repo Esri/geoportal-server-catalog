@@ -1,25 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { fileDocument } from "./document-store.mjs";
 
 // Proposals are inert text. Only the operator's separate trust confirmation can add a destination.
-export function destinationRequests(file) {
+// The queue lives in a document: a private file path (legacy) or an encrypted vault document.
+export function destinationRequests(source) {
+  const document = typeof source === "string" ? fileDocument(source) : source;
   let queue = Promise.resolve();
   function run(action) {
     const result = queue.then(async () => {
-      let entries;
-      try { entries = JSON.parse(await readFile(file, "utf8")); }
-      catch (error) { if (error.code !== "ENOENT") throw error; entries = []; }
+      const entries = (await document.read()) ?? [];
       if (!Array.isArray(entries) || entries.length > 100) throw new Error("Cannot read pending Geoportal requests.");
       const updated = action(entries);
-      if (updated) {
-        await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-        const tmp = `${file}.${randomUUID()}.tmp`;
-        try {
-          await writeFile(tmp, JSON.stringify(updated), { mode: 0o600, flag: "wx" });
-          await rename(tmp, file);
-        } finally { await rm(tmp, { force: true }); }
-      }
+      if (updated) await document.write(updated);
       return updated || entries;
     });
     queue = result.catch(() => {});

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 
 export const runtimeFiles = [
   "server.mjs", "server", "package-lock.json", "README.md", "INSTALLATION.md", "docs/AUTOMATION-API.md", "docs/PUBLISHING.md",
-  "scripts/studio-identity.mjs", "scripts/package.mjs", "scripts/WorkspaceDraft.java",
+  "scripts/studio-identity.mjs", "scripts/studio-vault.mjs", "scripts/package.mjs", "scripts/WorkspaceDraft.java", "scripts/VaultServer.java",
   "integrations/geoportal/studio-assets.js", "integrations/geoportal/studio-assets-package.js",
   "integrations/geoportal/README.md",
   "src/asset-policy.ts",

@@ -19,7 +19,9 @@
 !scripts/build-check.mjs
 !scripts/copy-assets.mjs
 !scripts/studio-identity.mjs
+!scripts/studio-vault.mjs
 !scripts/WorkspaceDraft.java
+!scripts/VaultServer.java
 !scripts/activate-release.mjs
 !scripts/start-container.mjs
 !public/

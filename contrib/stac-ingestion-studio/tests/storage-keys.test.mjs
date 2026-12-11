@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Readable } from "node:stream";
+import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
-import { createStorageKeys, storageCredential } from "../server/storage-keys.mjs";
+import { createStorageKeys, readLegacyStorageKeys, storageCredential } from "../server/storage-keys.mjs";
+import { createMemoryEngine, createVault } from "../server/vault.mjs";
 import { createCloudSources } from "../server/cloud-sources.mjs";
 import { createSources, validateSourceConfig, withStorageAccess } from "../server/sources.mjs";
 
@@ -207,4 +209,66 @@ test("the cloud handler accepts a list key, flags private paths and never accept
   assert.deepEqual(received.credential, { key: sas });
   assert.equal((await request({ kind: "azure", location, path: "a.tif", size: 1, modified: 0, etag: '"v"', credential: { key: sas } }, "/api/sources/extract")).status, 400);
   assert.deepEqual(await request({ kind: "azure", location }, "/api/sources/forget-key"), { status: 200, data: { forgotten: true } });
+});
+
+test("vault-backed storage keys are sealed per account and source, read synchronously and survive a restart without any file", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "studio-vault-keys-"));
+  t.after(() => rm(directory, { recursive: true }));
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const file = join(directory, "keys.json"), scope = "https://a.blob.core.windows.net/c";
+  const keys = await createStorageKeys(file, { vault });
+  const credential = { kind: "azure", sasToken: sas };
+  await keys.set("alice", scope, credential);
+  assert.deepEqual(keys.get("alice", scope), credential);
+  assert.notEqual(keys.get("alice", scope), keys.get("alice", scope), "callers never share the stored object");
+  assert.equal(keys.get("bob", scope), null);
+  const id = createHash("sha256").update(`alice\n${scope}`).digest("hex");
+  assert.deepEqual(await vault.list("storage_keys"), [id], "the row name reveals neither the account nor the source");
+  assert.ok(!(await engine.get("storage_keys", id)).includes("sig="));
+  assert.deepEqual(await readdir(directory), [], "no key file or ciphertext file is created");
+  assert.deepEqual((await createStorageKeys(file, { vault })).get("alice", scope), credential);
+  assert.equal(await keys.remove("alice", scope), true);
+  assert.equal(await keys.remove("alice", scope), false);
+  assert.equal(keys.get("alice", scope), null);
+  assert.deepEqual(await vault.list("storage_keys"), []);
+});
+
+test("a damaged vault row blocks only its own account and source, with the same explicit error", async () => {
+  const engine = createMemoryEngine(), vault = createVault({ master: randomBytes(32), engine });
+  const keys = await createStorageKeys("unused.json", { vault, namespace: "automation_credentials" });
+  await keys.set("alice", "scope", { kind: "azure", accountKey });
+  await keys.set("bob", "scope", { kind: "azure", accountKey: accountKey.replace("A", "B") });
+  const aliceId = createHash("sha256").update("alice\nscope").digest("hex");
+  const bobId = createHash("sha256").update("bob\nscope").digest("hex");
+  await engine.put("automation_credentials", aliceId, await engine.get("automation_credentials", bobId));
+  const restored = await createStorageKeys("unused.json", { vault, namespace: "automation_credentials" });
+  assert.throws(() => restored.get("alice", "scope"), error => error.status === 500 && /could not be decrypted/.test(error.message));
+  assert.equal(restored.get("bob", "scope").kind, "azure");
+  await restored.set("alice", "scope", { kind: "s3", accessKeyId: "AKIASYNTHETIC0001", secretAccessKey: "replacement" });
+  assert.equal(restored.get("alice", "scope").kind, "s3");
+});
+
+test("legacy encrypted storage keys can be read for migration and report undecryptable entries", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "studio-legacy-keys-"));
+  t.after(() => rm(directory, { recursive: true }));
+  const file = join(directory, "keys.json");
+  assert.equal(await readLegacyStorageKeys(file), null);
+  const keys = await createStorageKeys(file);
+  await keys.set("alice", "scope-a", { kind: "azure", sasToken: sas });
+  await keys.set("bob", "scope-b", { kind: "azure", accountKey });
+  const legacy = await readLegacyStorageKeys(file);
+  assert.equal(legacy.entries.length, 2);
+  assert.deepEqual(legacy.unreadable, []);
+  const alice = legacy.entries.find(entry => entry.id === createHash("sha256").update("alice\nscope-a").digest("hex"));
+  assert.deepEqual(alice.credential, { kind: "azure", sasToken: sas });
+  assert.equal(typeof alice.saved, "number");
+  const stored = JSON.parse(await readFile(file, "utf8"));
+  const [first, second] = Object.keys(stored);
+  stored[first].data = stored[second].data;
+  await writeFile(file, JSON.stringify(stored));
+  const damaged = await readLegacyStorageKeys(file);
+  assert.equal(damaged.entries.length, 1);
+  assert.deepEqual(damaged.unreadable, [first]);
+  await rm(join(directory, "keys.key"));
+  await assert.rejects(readLegacyStorageKeys(file), /encryption key/i);
 });

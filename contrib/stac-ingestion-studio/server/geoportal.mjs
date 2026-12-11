@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
-import { readFile, writeFile, mkdir, rename, rm, opendir } from "node:fs/promises";
-import { resolve, dirname } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { MAX_COLLECTION_ITEMS, buildItem, exportCollection, importItems, isObject, issues, validDatetime } from "../src/domain.ts";
@@ -11,8 +11,38 @@ import { AutomationError, assertCoverage } from "./automation.mjs";
 import { AuthenticationError, StudioSessionRequired, authenticationDescriptor, createBrowserAuthentication, discoverAuthentication, exchangeArcGISAuthorization, refreshArcGISAuthorization, resolveAppPath, validateAuthentication } from "./geoportal-auth.mjs";
 import { spatialCapabilities } from "./spatial-capabilities.mjs";
 import { destinationRequests } from "./destination-requests.mjs";
+import { fileDocument, vaultDocument } from "./document-store.mjs";
+import { fileReceipts } from "./receipt-store.mjs";
 
 const lifetime = 30 * 60 * 1000;
+// An import runs as long as its size needs, but never past the sign-in that authorizes it.
+const importBudget = count => Math.min(lifetime, Math.max(10 * 60 * 1000, count * 6000));
+const itemsPhrase = count => `${count} item${count === 1 ? "" : "s"}`;
+const needsAttention = count => `${itemsPhrase(count)} ${count === 1 ? "needs" : "need"} attention`;
+// What the background job list shows while an import runs. It only reads the receipt's job and never changes it.
+function importReport(handle, job) {
+  const total = job.items.length, step = Math.max(1, Math.min(100, Math.ceil(total / 4)));
+  handle.progress({ done: 0, total, unit: "items" });
+  return {
+    widened: applied => handle.event(applied ? "info" : "warning", applied
+      ? "Widened the collection's extent to fit the items you approved."
+      : "The collection's extent could not be widened, so the items outside it were not published."),
+    collection: () => handle.event("info", job.mode === "create"
+      ? `Created the collection "${job.collectionId}".` : `Adding to the existing collection "${job.collectionId}".`),
+    processed(done) {
+      const needs = job.items.filter(item => item.error).length;
+      handle.progress({ done, total, unit: "items", ...(needs ? { note: needsAttention(needs) } : {}) });
+      if (done % step === 0 || done === total)
+        handle.event(needs ? "warning" : "info", `Processed ${done} of ${itemsPhrase(total)}.${needs ? ` ${needsAttention(needs)}.` : ""}`);
+    },
+    verifying: () => handle.event("info", "Checking that every item is in the catalog."),
+    finish() {
+      if (job.state === "completed")
+        return handle.finish("completed", `Published ${itemsPhrase(total)} to "${job.collectionId}" and confirmed ${total === 1 ? "it" : "them"} in the catalog.`);
+      return handle.finish(job.state === "failed" ? "failed" : "attention", job.error || "The import did not finish. Check the saved result.");
+    }
+  };
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 class Problem extends Error {
   constructor(status, message, extra = {}) { super(message); this.status = status; this.code = extra.code; this.details = extra.details; }
@@ -51,6 +81,14 @@ function rejectionDetail(value, authorization) {
     .replace(/\b(password|token|access_token|client_secret)\s*[:=]\s*\S+/gi, "$1=[redacted]")
     .replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 1000).trim();
 }
+// Who added a saved destination and when: Studio's record, set by the server and never by the client.
+function provenance({ addedBy, addedAt }) {
+  if (addedBy !== undefined && (typeof addedBy !== "string" || !/^[^\s:<>]{1,200}$/.test(addedBy))
+    || addedAt !== undefined && (typeof addedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(addedAt)
+      || Number.isNaN(Date.parse(addedAt))))
+    throw new Error("A saved destination's record of who added it and when is malformed.");
+  return { ...(addedBy === undefined ? {} : { addedBy }), ...(addedAt === undefined ? {} : { addedAt }) };
+}
 export function validateGeoportalConfig(value, { allowEmpty = false } = {}) {
   const origin = new URL(value.publicOrigin);
   if (origin.protocol !== "https:" || origin.origin !== value.publicOrigin)
@@ -71,7 +109,7 @@ export function validateGeoportalConfig(value, { allowEmpty = false } = {}) {
       throw new Error("Geoportal target must be an HTTPS application URL without credentials, query or fragment.");
     return { id: entry.id, label: entry.label.trim(),
       target: target.pathname === "/" ? target.origin : target.href,
-      authentication: validateAuthentication(entry.authentication) };
+      authentication: validateAuthentication(entry.authentication), ...provenance(entry) };
   });
   if (new Set(targets.map(entry => entry.id)).size !== targets.length
     || new Set(targets.map(entry => entry.target)).size !== targets.length)
@@ -81,20 +119,22 @@ export function validateGeoportalConfig(value, { allowEmpty = false } = {}) {
   if (!selected) throw new Error("Default Geoportal destination is not configured.");
   return { publicOrigin: origin.origin, targets, defaultTarget, target: selected.target, label: selected.label };
 }
-export async function loadGeoportalConfig(env = process.env) {
+export async function loadGeoportalConfig(env = process.env, { vault } = {}) {
   if (!env.STUDIO_GEOPORTAL_CONFIG && !env.STUDIO_PUBLIC_ORIGIN) return null;
   const configured = env.STUDIO_GEOPORTAL_CONFIG
     ? validateGeoportalConfig(JSON.parse(await readFile(env.STUDIO_GEOPORTAL_CONFIG, "utf8")))
     : validateGeoportalConfig({ publicOrigin: env.STUDIO_PUBLIC_ORIGIN, targets: [] }, { allowEmpty: true });
+  // Saved destinations and their sign-in overrides are encrypted in the vault when one is open, else private files.
   const destinationFile = resolve(env.STUDIO_GEOPORTAL_DESTINATIONS || ".studio-geoportal-destinations.json");
-  let saved = [];
-  try { saved = JSON.parse(await readFile(destinationFile, "utf8")); }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
-  if (!Array.isArray(saved)) throw new Error("Saved Geoportal destinations must be an array.");
   const authenticationFile = destinationFile + ".authentication.json";
-  let authenticationOverrides = [];
-  try { authenticationOverrides = JSON.parse(await readFile(authenticationFile, "utf8")); }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
+  const persistence = vault ? {
+    destinationStore: vaultDocument(vault, "geoportal", "destinations"),
+    authenticationStore: vaultDocument(vault, "geoportal", "authentication"),
+    requestsStore: vaultDocument(vault, "geoportal", "requests")
+  } : { destinationFile, authenticationFile };
+  const saved = (await (persistence.destinationStore || fileDocument(destinationFile)).read()) ?? [];
+  if (!Array.isArray(saved)) throw new Error("Saved Geoportal destinations must be an array.");
+  const authenticationOverrides = (await (persistence.authenticationStore || fileDocument(authenticationFile)).read()) ?? [];
   const targets = [...configured.targets, ...saved];
   if (!Array.isArray(authenticationOverrides)
     || new Set(authenticationOverrides.map(entry => entry?.id)).size !== authenticationOverrides.length)
@@ -108,7 +148,7 @@ export async function loadGeoportalConfig(env = process.env) {
   }
   const combined = validateGeoportalConfig({ ...configured, targets }, { allowEmpty: !configured.targets.length });
   const appPath = resolveAppPath(combined.publicOrigin, env.STUDIO_PUBLIC_APP_URL);
-  return { ...combined, appPath, destinationFile, authenticationFile, authenticationOverrides,
+  return { ...combined, appPath, ...persistence, authenticationOverrides,
     trustedTargetIds: configured.targets.map(target => target.id) };
 }
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -153,14 +193,50 @@ function appendEvidence(collection) {
 function matchesCollection(collection, expected) {
   return isDeepStrictEqual(expected?.appendDigest ? appendEvidence(collection) : collectionEvidence(collection), expected);
 }
+// A receipt also accepts the definitions Studio itself widened its collection to.
+function matchesJob(collection, job) {
+  return matchesCollection(collection, job.expectedCollection)
+    || Array.isArray(job.definitionChanges) && job.definitionChanges.some(change => matchesCollection(collection, change?.to));
+}
+function utcKey(time) {
+  const [seconds, fraction = ""] = time.slice(0, -1).split(".");
+  return `${seconds}.${fraction.padEnd(9, "0")}`;
+}
+function itemTimes(item) {
+  return [item.properties.datetime, item.properties.start_datetime, item.properties.end_datetime].filter(time => time != null);
+}
+function validWgs84Box(box) {
+  return Array.isArray(box) && box.length === 4 && box.every(Number.isFinite)
+    && box[0] >= -180 && box[2] <= 180 && box[0] <= box[2] && box[1] >= -90 && box[3] <= 90 && box[1] <= box[3];
+}
+// Union of the collection's one bbox and interval with the items'; open ends stay open.
+function widenedExtent(collection, items) {
+  const from = { bbox: [...collection.extent.spatial.bbox[0]], interval: [...collection.extent.temporal.interval[0]] };
+  const bbox = [...from.bbox];
+  let [start, end] = from.interval;
+  for (const item of items) {
+    bbox[0] = Math.min(bbox[0], item.bbox[0]); bbox[1] = Math.min(bbox[1], item.bbox[1]);
+    bbox[2] = Math.max(bbox[2], item.bbox[2]); bbox[3] = Math.max(bbox[3], item.bbox[3]);
+    for (const time of itemTimes(item)) {
+      if (start !== null && utcKey(time) < utcKey(start)) start = time;
+      if (end !== null && utcKey(time) > utcKey(end)) end = time;
+    }
+  }
+  return { from, to: { bbox, interval: [start, end] } };
+}
+// JSON.parse rounds integers beyond 2^53, so rewriting a record that holds one would silently change it.
+function hasUnsafeInteger(text) {
+  let unsafe = false;
+  JSON.parse(text, (_, value, { source } = {}) => {
+    if (typeof value === "number" && /^-?\d+$/.test(source ?? "") && !Number.isSafeInteger(value)) unsafe = true;
+    return value;
+  });
+  return unsafe;
+}
 function checkAppendCompatibility(collection, payload, exceptions) {
   const { spatial, temporal } = collection.extent || {};
   const boxes = spatial?.bbox, intervals = temporal?.interval;
   const box = boxes?.[0], interval = intervals?.[0];
-  const utcKey = time => {
-    const [seconds, fraction = ""] = time.slice(0, -1).split(".");
-    return `${seconds}.${fraction.padEnd(9, "0")}`;
-  };
   if (collection.id !== payload.collection.id || collection.type !== "Collection"
     || !["1.0.0", "1.1.0"].includes(collection.stac_version)
     || typeof collection.description !== "string" || !collection.description.trim()
@@ -180,8 +256,8 @@ function checkAppendCompatibility(collection, payload, exceptions) {
     throw new Problem(409, "Reviewed item rights or providers differ from the existing collection. Nothing will be appended.");
   for (const item of payload.items) {
     const [west, south, east, north] = item.bbox;
-    const times = [item.properties.datetime, item.properties.start_datetime, item.properties.end_datetime].filter(time => time != null);
-    let error;
+    const times = itemTimes(item);
+    let error, widenable;
     if ((item.properties.license ?? "other") !== collection.license) error = "Reviewed item rights or providers differ from the existing collection.";
     else if (collection.assets && Object.hasOwn(collection.assets, item.id)
       && !isDeepStrictEqual(collection.assets[item.id], payload.legacyCollectionAssets[item.id]))
@@ -189,11 +265,13 @@ function checkAppendCompatibility(collection, payload, exceptions) {
     else if (west < box[0] || south < box[1] || east > box[2] || north > box[3]
       || !times.length || times.some(time => typeof time !== "string" || !validDatetime(time)
         || interval[0] !== null && utcKey(time) < utcKey(interval[0])
-        || interval[1] !== null && utcKey(time) > utcKey(interval[1])))
+        || interval[1] !== null && utcKey(time) > utcKey(interval[1]))) {
       error = `Item "${item.id}" is outside the existing collection extent or time interval.`;
+      widenable = validWgs84Box(item.bbox) && times.length > 0 && times.every(time => typeof time === "string" && validDatetime(time));
+    }
     if (error) {
       if (!exceptions) throw new Problem(409, error + " Nothing will be appended.");
-      exceptions.push({ id: item.id, error });
+      exceptions.push({ id: item.id, error, ...(widenable === undefined ? {} : { kind: "extent", widenable }) });
     }
   }
 }
@@ -272,10 +350,18 @@ async function body(req) {
 }
 export function createGeoportalBackend(config, dependencies = {}) {
   const backends = new Map();
-  const proposals = config?.destinationFile ? destinationRequests(config.destinationFile + ".requests.json") : null;
+  // Saved destinations, sign-in overrides and connection requests are documents: encrypted vault rows when a vault
+  // is open, otherwise private files. They resolve at use time so the configuration can change after construction.
+  const destinationDocument = () => config.destinationStore
+    || (config.destinationFile ? fileDocument(config.destinationFile, { space: 2 }) : null);
+  const authenticationDocument = () => config.authenticationStore
+    || (config.authenticationFile ? fileDocument(config.authenticationFile, { space: 2 }) : null);
+  const proposals = config?.requestsStore ? destinationRequests(config.requestsStore)
+    : config?.destinationFile ? destinationRequests(config.destinationFile + ".requests.json") : null;
   let savingDestination = false;
   const trusted = new Set(config?.trustedTargetIds || []);
   const publicTargets = () => config.targets.map(target => ({ ...target,
+    ...(trusted.has(target.id) ? { configured: true } : {}),
     authentication: authenticationDescriptor(target, config.publicOrigin, config.appPath) }));
   async function inspectDestination(input) {
     if (!isObject(input) || input.confirm !== true)
@@ -295,27 +381,23 @@ export function createGeoportalBackend(config, dependencies = {}) {
   function addBackend(target) {
     backends.set(target.id, createTargetBackend({ ...target, publicOrigin: config.publicOrigin, appPath: config.appPath }, dependencies));
   }
-  async function addDestination(input) {
-    if (!config.destinationFile) throw new Problem(503, "Destination persistence is not configured.");
+  async function addDestination(input, by) {
+    const document = destinationDocument();
+    if (!document) throw new Problem(503, "Destination persistence is not configured.");
     if (!isObject(input) || input.confirm !== true)
       throw new Problem(400, "Confirm saving this destination for everyone using Studio.");
     if (savingDestination) throw new Problem(409, "Another destination is being saved. Reload the destination list before trying again.");
     savingDestination = true;
-    let temporary;
     try {
       const entry = { id: `saved-${randomBytes(8).toString("hex")}`, label: input.label, target: input.target,
-        authentication: input.authentication };
+        authentication: input.authentication, ...(by ? { addedBy: by } : {}),
+        addedAt: new Date((dependencies.now || Date.now)()).toISOString() };
       if (typeof entry.target !== "string" || entry.target.length > 2000 || /\/(?:stac|rest)\/?$/.test(entry.target))
         throw new Problem(400, "Use the HTTPS Geoportal application URL, not its /stac or /rest endpoint.");
       let updated;
       try { updated = validateGeoportalConfig({ ...config, targets: [...config.targets, entry] }); }
       catch (error) { throw new Problem(400, error instanceof TypeError ? "Enter a complete HTTPS Geoportal application URL." : error.message); }
-      await mkdir(dirname(config.destinationFile), { recursive: true, mode: 0o700 });
-      temporary = `${config.destinationFile}.${randomUUID()}.tmp`;
-      await writeFile(temporary, JSON.stringify(updated.targets.filter(target => !trusted.has(target.id)), null, 2),
-        { flag: "wx", mode: 0o600 });
-      await rename(temporary, config.destinationFile);
-      temporary = undefined;
+      await document.write(updated.targets.filter(target => !trusted.has(target.id)));
       config.targets = updated.targets;
       config.defaultTarget = updated.defaultTarget;
       config.target = updated.target;
@@ -325,11 +407,11 @@ export function createGeoportalBackend(config, dependencies = {}) {
       return { targets: publicTargets(), added: saved.id };
     } finally {
       savingDestination = false;
-      if (temporary) await rm(temporary, { force: true });
     }
   }
   async function updateAuthentication(input) {
-    if (!config.authenticationFile) throw new Problem(503, "Authentication persistence is not configured.");
+    const document = authenticationDocument();
+    if (!document) throw new Problem(503, "Authentication persistence is not configured.");
     if (!isObject(input) || input.confirm !== true || typeof input.id !== "string"
       || Object.keys(input).some(key => !["id", "label", "authentication", "confirm"].includes(key)))
       throw new Problem(400, "Confirm updating only this destination's name and sign-in settings.");
@@ -343,15 +425,10 @@ export function createGeoportalBackend(config, dependencies = {}) {
     const backend = backends.get(input.id);
     backend.beginConfigurationChange();
     savingDestination = true;
-    let temporary;
     try {
       const overrides = [...(config.authenticationOverrides || []).filter(entry => entry.id !== input.id),
         { id: input.id, label: input.label, authentication: validateAuthentication(input.authentication) }];
-      temporary = `${config.authenticationFile}.${randomUUID()}.tmp`;
-      await mkdir(dirname(config.authenticationFile), { recursive: true, mode: 0o700 });
-      await writeFile(temporary, JSON.stringify(overrides, null, 2), { flag: "wx", mode: 0o600 });
-      await rename(temporary, config.authenticationFile);
-      temporary = undefined;
+      await document.write(overrides);
       config.authenticationOverrides = overrides;
       config.targets = updated.targets;
       config.label = updated.label;
@@ -361,7 +438,6 @@ export function createGeoportalBackend(config, dependencies = {}) {
     } finally {
       backend.endConfigurationChange();
       savingDestination = false;
-      if (temporary) await rm(temporary, { force: true });
     }
   }
   for (const target of config?.targets || []) addBackend(target);
@@ -433,7 +509,7 @@ export function createGeoportalBackend(config, dependencies = {}) {
               json(res, 200, { requests: entries.map(({ id, username, label, target }) => ({ id, username, label, target })) });
             }
           } else if (action === "discovery") json(res, 200, await inspectDestination(input));
-          else if (action === "destinations") json(res, 201, await addDestination(input));
+          else if (action === "destinations") json(res, 201, await addDestination(input, session?.username));
           else if (action === "authentication") json(res, 200, await updateAuthentication(input));
           else throw new Problem(404, "Unknown connection setup operation.");
         } catch (error) {
@@ -463,10 +539,11 @@ export function createGeoportalBackend(config, dependencies = {}) {
 function createTargetBackend(config, dependencies) {
   const cookieName = `__Host-studio-geoportal-${config.id}`;
   const fetcher = dependencies.fetch || fetch;
-  const readReceipt = dependencies.readReceipt || readFile;
   const now = dependencies.now || Date.now;
   const delay = dependencies.delay || (ms => new Promise(resolve => setTimeout(resolve, ms)));
-  const directory = resolve(dependencies.directory || ".studio-publish");
+  // Receipts persist to the encrypted vault when one is supplied, otherwise to private files in `directory`.
+  const store = dependencies.receipts
+    || fileReceipts(dependencies.directory || ".studio-publish", { readReceipt: dependencies.readReceipt });
   const sessions = new Map(), attempts = new Map(), locks = new Set(), running = new Map();
   let configuring = false, inFlight = 0;
   function limitSignIn(req) {
@@ -495,25 +572,30 @@ function createTargetBackend(config, dependencies) {
     for (const [ip, times] of attempts) if (times.every(time => time <= now() - 60000)) attempts.delete(ip);
   }, 60000);
   sweep.unref();
-  async function save(job) {
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    const file = resolve(directory, `${job.id}.json`);
-    const temporary = `${file}.${randomUUID()}.tmp`;
-    await writeFile(temporary, JSON.stringify(job), { mode: 0o600, flag: "wx" });
-    await rename(temporary, file);
-  }
-  async function load(id, session) {
-    if (!uuid.test(id)) throw new Problem(400, "Invalid import receipt.");
-    let job;
-    const file = resolve(directory, `${id}.json`);
-    try { job = JSON.parse(await readReceipt(file, "utf8")); }
+  // A receipt that cannot be authenticated was altered or damaged; say so instead of showing a generic failure.
+  const stored = async read => {
+    try { return await read(); }
     catch (error) {
-      if (error.code === "ENOENT") throw new Problem(404, "Import receipt not found.");
+      if (error?.code === "tampered")
+        throw new Problem(500, "A saved import receipt could not be decrypted. Ask the operator to inspect private receipt storage.");
       throw error;
     }
+  };
+  const save = job => store.write(job);
+  // One item's progress is recorded alone where the store can, so a large batch never rewrites every other item's evidence.
+  const saveItem = (job, entry) => {
+    const index = job.items.indexOf(entry);
+    return index < 0 ? save(job) : store.writeItem(job, index);
+  };
+  async function load(id, session) {
+    if (!uuid.test(id)) throw new Problem(400, "Invalid import receipt.");
+    let job = await stored(() => store.read(id));
+    if (!job) throw new Problem(404, "Import receipt not found.");
     // A read opened before the final atomic rename can finish after the worker leaves.
-    if (job.state === "running" && !running.has(id))
-      job = JSON.parse(await readReceipt(file, "utf8"));
+    if (job.state === "running" && !running.has(id)) {
+      job = await stored(() => store.read(id));
+      if (!job) throw new Problem(404, "Import receipt not found.");
+    }
     if (job.owner !== session.username || job.target !== config.target)
       throw new Problem(403, "This receipt belongs to a different account or destination.");
     if (job.state === "running" && !running.has(id)) {
@@ -522,34 +604,41 @@ function createTargetBackend(config, dependencies) {
     }
     return job;
   }
+  let receiptWrites = Promise.resolve();
+  // A receipt is read, changed and saved whole, so overlapping updates are queued to keep one from erasing another's change.
+  function amend(id, change) {
+    const run = receiptWrites.then(async () => {
+      const current = await stored(() => store.read(id));
+      if (!current) throw new Problem(404, "Import receipt not found.");
+      const next = change(current);
+      if (next) await save(next);
+    });
+    receiptWrites = run.catch(() => {});
+    return run;
+  }
   function summary(job) {
-    const { owner, expectedCollection, ...rest } = job;
+    const { owner, expectedCollection, definitionChanges, ...rest } = job;
     return { ...rest, publisher: owner, items: job.items.map(({ expected, beforeDigest, ...item }) => ({ ...item, metadataViewsRequired: !!expected?.sys_xml_clob })) };
   }
-  async function* savedJobs(session) {
-    let entries;
-    try { entries = await opendir(directory); }
-    catch (error) {
-      if (error.code === "ENOENT") return;
-      throw error;
-    }
+  // Browsing needs a receipt's own fields and how many items it holds, so an encrypted receipt's items stay unread.
+  const itemTotal = job => Array.isArray(job.items) ? job.items.length : job.itemCount;
+  async function* receipts(include) {
     let scanned = 0;
     const deadline = Date.now() + 10000;
-    for await (const entry of entries) {
+    for await (const entry of store.scan()) {
       if (++scanned > 10000 || Date.now() > deadline)
         throw new Problem(503, "Import history exceeds the browsing budget. Ask the operator to archive old receipts; known receipt IDs can still be checked.");
-      if (!entry.isFile() || !entry.name.endsWith(".json") || !uuid.test(entry.name.slice(0, -5))) continue;
-      let job;
-      try { job = JSON.parse(await readReceipt(resolve(directory, entry.name), "utf8")); }
-      catch (error) { if (error.code === "ENOENT") continue; throw error; }
-      if (job.owner !== session.username || job.target !== config.target) continue;
-      if (job.id !== entry.name.slice(0, -5) || typeof job.collectionId !== "string"
+      if (!entry.id) continue;
+      const job = await stored(entry.head);
+      if (!job || !include(job)) continue;
+      if (job.id !== entry.id || typeof job.collectionId !== "string"
         || typeof job.startedAt !== "string" || !Number.isFinite(Date.parse(job.startedAt))
-        || typeof job.state !== "string" || !Array.isArray(job.items))
+        || typeof job.state !== "string" || !Number.isSafeInteger(itemTotal(job)) || itemTotal(job) < 0)
         throw new Problem(500, "A saved import receipt is invalid. Ask the operator to inspect private receipt storage.");
       yield job;
     }
   }
+  const savedJobs = session => receipts(job => job.owner === session.username && job.target === config.target);
   async function history(url, session) {
     const offsetText = url.searchParams.get("offset") || "0";
     if (!/^(0|[1-9]\d{0,5})$/.test(offsetText))
@@ -558,7 +647,7 @@ function createTargetBackend(config, dependencies) {
     for await (const job of savedJobs(session)) {
       jobs.push({ id: job.id, collectionId: job.collectionId, startedAt: job.startedAt,
         state: job.state === "running" && !running.has(job.id) ? "interrupted" : job.state,
-        itemCount: job.items.length });
+        itemCount: itemTotal(job) });
     }
     jobs.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || a.id.localeCompare(b.id));
     const page = jobs.slice(offset, offset + 20);
@@ -566,7 +655,7 @@ function createTargetBackend(config, dependencies) {
   }
   async function remote(path, authorization, options = {}) {
     if (typeof authorization !== "string" && authorization.expires <= now())
-      throw new Problem(401, "The sign-in or 10-minute import budget expired. Check the saved result before any further work.");
+      throw new Problem(401, "The Geoportal sign-in or the import time limit expired. Check the saved result before any further work.");
     const header = typeof authorization === "string" ? authorization : authorization.value;
     let response;
     try {
@@ -622,7 +711,7 @@ function createTargetBackend(config, dependencies) {
         `Geoportal rejected ${options.method || "GET"} ${path.split("?")[0]} (HTTP ${response.status}${value.code ? `; code ${String(value.code).replace(/[^0-9]/g, "").slice(0, 3)}` : ""}).`
         + (detail ? ` ${detail}` : "") + " No automatic write retry was made.");
     }
-    return { status: response.status, value };
+    return { status: response.status, value, text };
   }
   async function identity(authorization, details = false) {
     const result = await remote("/rest/geoportal", authorization);
@@ -678,7 +767,7 @@ function createTargetBackend(config, dependencies) {
         for await (const prior of savedJobs(appendUser)) {
           if (prior.automatic || prior.mode !== "create" || !["completed", "partial", "unverified"].includes(prior.state) || prior.collectionCreated !== true
             || prior.collectionVerified !== true || prior.collectionId !== payload.collection.id
-            || !matchesCollection(result.value, prior.expectedCollection)) continue;
+            || !matchesJob(result.value, prior)) continue;
           creator = true; break;
         }
         if (!creator) throw new Problem(403, "Append requires a verified Geoportal administrator or this account's verified Studio creation receipt for the same destination and collection definition.");
@@ -702,7 +791,7 @@ function createTargetBackend(config, dependencies) {
       if (await lookupItem(item.id, authorization))
         throw new Problem(409, `Item ID "${item.id}" already exists on this Geoportal. Choose a new ID.`);
     }
-    return { mode, definition, exceptions };
+    return { mode, definition, exceptions, collection: result?.value };
   }
   async function verifyItem(job, item, authorization) {
       const result = await remote(`/rest/metadata/item/${encodeURIComponent(item.id)}`, authorization, { missing: true });
@@ -744,7 +833,7 @@ function createTargetBackend(config, dependencies) {
   }
   async function verify(job, authorization) {
     const result = await remote(`/stac/collections/${encodeURIComponent(job.collectionId)}`, authorization, { missing: true });
-    job.collectionVerified = !!result && matchesCollection(result.value, job.expectedCollection);
+    job.collectionVerified = !!result && matchesJob(result.value, job);
     for (const item of job.items) {
       if (item.submitted === false) continue;
       try {
@@ -772,7 +861,7 @@ function createTargetBackend(config, dependencies) {
     let status;
     try {
       const result = await remote(`/stac/collections/${encodeURIComponent(job.collectionId)}`, authorization, { missing: true });
-      status = !result ? "not-found" : matchesCollection(result.value, job.expectedCollection) ? "matching" : "different";
+      status = !result ? "not-found" : matchesJob(result.value, job) ? "matching" : "different";
     } catch (error) {
       if (!(error instanceof Problem) || [401, 403].includes(error.status)) throw error;
       status = "unavailable";
@@ -802,6 +891,111 @@ function createTargetBackend(config, dependencies) {
     }
     throw new Problem(502, "The collection is not yet visible in Geoportal's collection index. No items were submitted. Check the saved result before another import.");
   }
+  async function confirmExtent(id, authorization, expected) {
+    // A later append reads the collection index, so both views must show the change.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const current = await remote(`/stac/collections/${encodeURIComponent(id)}`, authorization, { missing: true });
+      if (current && isDeepStrictEqual(appendEvidence(current.value), expected)) {
+        const list = await remote("/stac/collections?limit=10000", authorization);
+        const indexed = Array.isArray(list.value.collections) ? list.value.collections.find(entry => entry.id === id) : undefined;
+        if (indexed && isDeepStrictEqual(appendEvidence(indexed), expected)) return true;
+      }
+      if (attempt < 9) await delay(500);
+    }
+    return false;
+  }
+  // Runs inside the publish job once the approval asked for it. It returns the new definition's evidence, or null
+  // when Studio declined before changing anything, so the items inside the extent are still published.
+  async function widenInJob(job, payload, authorization, collection) {
+    const id = job.collectionId, pending = job.widening, ids = pending.itemIds;
+    const administrator = "Ask a Geoportal administrator to widen it in Geoportal's Collections panel, or publish these items to a new collection.";
+    const declined = (code, message) => new Problem(409, `${message} ${administrator}`, { code });
+    const refuse = (code, error) => { job.widening = { state: "refused", itemIds: ids, code, error }; return null; };
+    const related = [];
+    let stored;
+    try {
+      const automatic = declined("extent_automatic", "An automatic source keeps this collection's definition, so Studio will not change it.");
+      if (dependencies.automation?.covers(config.id, id)) throw automatic;
+      for await (const receipt of receipts(entry => entry.target === config.target && entry.collectionId === id && entry.id !== job.id)) {
+        if (receipt.automatic) throw automatic;
+        related.push(receipt);
+      }
+      const unavailable = declined("extent_unavailable", "Geoportal did not give Studio this collection's stored record, so nothing was changed.");
+      try { stored = await remote(`/stac/allCollections/${encodeURIComponent(id)}`, authorization, { missing: true }); }
+      catch (error) { throw error instanceof Problem && error.status === 401 ? error : unavailable; }
+      if (!stored) throw unavailable;
+      const withoutLinks = ({ links, ...definition }) => definition;
+      if (!isDeepStrictEqual(withoutLinks(stored.value), withoutLinks(collection)))
+        throw declined("extent_unavailable", "The collection's stored record differs from what Geoportal publishes, so Studio will not rewrite it.");
+      if (stored.value.extent?.spatial?.geometry !== undefined)
+        throw declined("extent_unavailable", "This collection has a custom boundary set in Geoportal, which Studio will not replace.");
+      if (!Object.hasOwn(stored.value, "providers"))
+        throw declined("extent_unavailable", "Geoportal requires providers on a collection record and this one has none, so Studio will not rewrite it.");
+      if (hasUnsafeInteger(stored.text))
+        throw declined("extent_unavailable", "This collection's stored record holds numbers that cannot be written back exactly, so Studio will not rewrite it.");
+    } catch (error) {
+      if (!(error instanceof Problem) || error.status === 401) throw error;
+      return refuse(error.code ?? "extent_unavailable", error.message);
+    }
+    const { from, to } = widenedExtent(collection, payload.items.filter(item => ids.includes(item.id)));
+    const withExtent = definition => {
+      const next = structuredClone(definition);
+      next.extent.spatial.bbox = [to.bbox];
+      next.extent.temporal.interval = [to.interval];
+      return next;
+    };
+    const record = withExtent(stored.value), after = withExtent(collection), expected = appendEvidence(after);
+    const change = { at: new Date(now()).toISOString(), by: job.owner, change: "extent-widened" };
+    // Receipts learn the new definition first, so an interrupted write never strands their owners.
+    const recorded = [];
+    for (const receipt of related.filter(entry => matchesJob(collection, entry))) {
+      const successor = receipt.expectedCollection?.appendDigest ? expected : collectionEvidence(after);
+      await amend(receipt.id, latest => {
+        if (latest.definitionChanges?.some(known => isDeepStrictEqual(known.to, successor))) return null;
+        latest.definitionChanges = [...latest.definitionChanges ?? [], { ...change, to: successor }];
+        recorded.push({ receipt: receipt.id, successor });
+        return latest;
+      });
+    }
+    // Saved before the write: a crash from here on leaves a receipt that says the collection may be wider.
+    job.widening = { state: "unconfirmed", itemIds: ids, from, to };
+    job.definitionChanges = [{ ...change, to: expected }];
+    await save(job);
+    // Refused before anything changed, so lineage recorded ahead of the write would describe a change that never happened.
+    const forget = async () => {
+      delete job.definitionChanges;
+      for (const { receipt, successor } of recorded)
+        await amend(receipt, latest => {
+          const kept = (latest.definitionChanges ?? []).filter(known => !isDeepStrictEqual(known.to, successor));
+          if (kept.length) latest.definitionChanges = kept; else delete latest.definitionChanges;
+          return latest;
+        }).catch(() => {});
+    };
+    let uncertain;
+    try {
+      const result = await remote("/stac/collections", authorization, { method: "PUT", body: record });
+      if (result.status !== 200 || String(result.value.code) !== "200") uncertain = new Problem(502, "Geoportal did not confirm the extent change.");
+    } catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      if (error.status === 401 || error.status === 403) await forget();
+      if (error.status === 401) { job.widening = pending; throw error; }
+      if (error.status === 403)
+        return refuse("extent_denied", `Geoportal did not allow this account to change the collection's extent, so nothing was changed. ${administrator}`);
+      uncertain = error;
+    }
+    let confirmed = false;
+    try { confirmed = await confirmExtent(id, authorization, expected); }
+    catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      // The write was already sent, so an expired sign-in must not read as "nothing changed".
+      if (error.status === 401) throw new Problem(401, "Geoportal sign-in expired before Studio could confirm the change. The collection may already be wider. Sign in and review this batch again.", { code: "extent_unconfirmed" });
+    }
+    if (!confirmed) throw new Problem(502, uncertain
+      ? `${uncertain.message} Studio could not confirm the new extent. Check the collection in Geoportal before trying again.`
+      : "Geoportal accepted the extent change but it is not visible yet. Review this batch again shortly; the collection may already be wider.", { code: "extent_unconfirmed" });
+    job.widening = { state: "applied", itemIds: ids, from, to };
+    return expected;
+  }
   async function assignPublisherOwner(job, item, authorization) {
     const path = `/rest/metadata/item/${encodeURIComponent(item.id)}`;
     const stored = await remote(path, authorization);
@@ -815,12 +1009,12 @@ function createTargetBackend(config, dependencies) {
     if (await identity(authorization) !== job.owner)
       throw new Problem(403, "Publisher identity changed. Ownership was not changed.");
     item.ownerAssignmentAttempted = true;
-    await save(job);
+    await saveItem(job, item);
     // Some Geoportal versions do not implement owner reassignment; the item stays as Geoportal created it.
     if (!await remote(`${path}/owner/${encodeURIComponent(job.owner)}`, authorization, { method: "PUT", unsupported: true })) {
       item.ownerUnsupported = true;
       delete item.expected.sys_owner_s;
-      await save(job); return;
+      await saveItem(job, item); return;
     }
     const confirmed = await remote(path, authorization);
     item.ownerVerified = confirmed.value.found === true && confirmed.value._source?.sys_owner_s === job.owner;
@@ -846,12 +1040,12 @@ function createTargetBackend(config, dependencies) {
           const previews = await dependencies.thumbnails.check([item], job.owner, config.id, job.studioAccount);
           if (previews.length) {
             entry.previewPublicationAttempted = true;
-            await save(job);
+            await saveItem(job, entry);
             entry.publishedPreviews = await dependencies.thumbnails.publish([item], job.owner, config.id, job.studioAccount);
           }
         }
         entry.submitted = true;
-        await save(job);
+        await saveItem(job, entry);
         if (entry.overwrite) {
           // Geoportal's STAC PUT resets owner/access. Its metadata PUT checks ownership
           // and retains receiver-managed fields; send XML through its metadata contract.
@@ -865,7 +1059,7 @@ function createTargetBackend(config, dependencies) {
           if (result.status !== 200 || result.value.id !== item.id || result.value.status !== "updated")
             throw new Problem(502, "Geoportal did not confirm an update to the existing item. Check the receipt; do not retry.");
           entry.updated = true;
-          await save(job);
+          await saveItem(job, entry);
           return;
         }
         const result = await remote(`/stac/collections/${encodeURIComponent(job.collectionId)}/items?async=false`,
@@ -873,20 +1067,43 @@ function createTargetBackend(config, dependencies) {
         if (result.status !== 201 || result.value.id !== item.id)
           throw new Problem(502, "Geoportal did not confirm item creation. Check the result; do not retry.");
         entry.created = true;
-        await save(job);
+        await saveItem(job, entry);
         if (job.assignOwner) {
           await assignPublisherOwner(job, entry, authorization);
-          await save(job);
+          await saveItem(job, entry);
         }
   }
-  async function execute(job, payload, authorization) {
+  // A failure to list the import in the background job list must never touch the import that already holds its locks.
+  function track(job) {
+    if (!dependencies.jobs || !job.studioAccount) return null;
+    try {
+      return importReport(dependencies.jobs.begin({ owner: job.studioAccount, kind: "publish", total: job.items.length,
+        title: `Publish ${itemsPhrase(job.items.length)} to ${job.collectionId}`, link: { receipt: job.id } }), job);
+    } catch { console.error("The background job list could not start tracking this import."); return null; }
+  }
+  async function execute(job, payload, authorization, report = null) {
     try {
       if (job.individual && job.items.every(item => item.error))
         throw new Problem(409, "No items were eligible after source thumbnail preparation. No catalog writes were made.");
       const appendUser = job.mode === "append" && !job.automatic ? await identity(authorization, true) : undefined;
       if (appendUser && appendUser.username !== job.owner) throw new Problem(403, "Publisher identity changed since append review.");
-      const { exceptions } = await noConflicts(payload, authorization, { mode: job.mode, automatic: job.automatic, appendUser, expectedCollection: job.expectedCollection, individual: job.individual });
-      for (const exception of exceptions) job.items.find(item => item.id === exception.id).error = exception.error;
+      const review = { mode: job.mode, automatic: job.automatic, appendUser, individual: job.individual };
+      let expectedCollection = job.expectedCollection;
+      let { exceptions, collection } = await noConflicts(payload, authorization, { ...review, expectedCollection });
+      if (job.widening?.state === "pending") {
+        const widened = await widenInJob(job, payload, authorization, collection);
+        report?.widened(Boolean(widened));
+        if (widened) {
+          // The items now fit, and the batch continues against the definition this job just wrote.
+          expectedCollection = widened;
+          ({ exceptions } = await noConflicts(payload, authorization, { ...review, expectedCollection }));
+        }
+      }
+      for (const exception of exceptions) {
+        const entry = job.items.find(item => item.id === exception.id);
+        entry.error ||= job.widening?.state === "refused" && exception.kind === "extent" && job.widening.itemIds.includes(exception.id)
+          ? `Not published: the collection's extent could not be widened. ${job.widening.error}` : exception.error;
+      }
       if (job.mode === "create") {
         job.collectionSubmitted = true;
         await save(job);
@@ -895,18 +1112,22 @@ function createTargetBackend(config, dependencies) {
           throw new Problem(502, "Geoportal did not confirm collection creation. Check the result; do not retry.");
         job.collectionCreated = true;
       } else job.collectionReused = true;
+      report?.collection();
       await save(job);
-      await waitForIndexedCollection(payload, authorization, job.expectedCollection);
+      await waitForIndexedCollection(payload, authorization, expectedCollection);
       for (const [index, item] of payload.items.entries()) {
         const entry = job.items[index];
-        if (entry.error) continue;
-        try { await submitItem(job, item, entry, authorization); }
-        catch (error) {
-          if (!job.individual || !await itemFailure(error, authorization, job.owner)) throw error;
-          entry.error = error.message;
-          await save(job);
+        if (!entry.error) {
+          try { await submitItem(job, item, entry, authorization); }
+          catch (error) {
+            if (!job.individual || !await itemFailure(error, authorization, job.owner)) throw error;
+            entry.error = error.message;
+            await saveItem(job, entry);
+          }
         }
+        report?.processed(index + 1);
       }
+      report?.verifying();
       for (let attempt = 0; attempt < 3; attempt++) {
         if (await verify(job, authorization)) { job.state = "completed"; break; }
         if (attempt < 2) await delay(1000);
@@ -925,6 +1146,9 @@ function createTargetBackend(config, dependencies) {
       catch { console.error("Geoportal final import receipt could not be saved."); }
       for (const id of [job.collectionId, ...job.items.map(item => item.id)]) locks.delete(id);
       running.delete(job.id);
+      // The job list is advisory: it is closed only after the locks are free, and it can never fail the import.
+      try { await report?.finish(); }
+      catch { console.error("The background job list could not record this import's outcome."); }
     }
   }
   function sessionId(req) {
@@ -1004,8 +1228,7 @@ function createTargetBackend(config, dependencies) {
       running.set(id, job);
       // Receipt existence is the write-ahead boundary. Never reuse an automatic request ID.
       try {
-        await mkdir(directory, { recursive: true, mode: 0o700 });
-        await writeFile(resolve(directory, `${id}.json`), JSON.stringify(job), { flag: "wx", mode: 0o600 });
+        await store.create(job);
       } catch (error) {
         for (const id of ids) locks.delete(id);
         running.delete(id);
@@ -1215,33 +1438,45 @@ function createTargetBackend(config, dependencies) {
           if (dependencies.thumbnails && !input.individual) await dependencies.thumbnails.check(payload.items, session.username, config.id, req.studioAccount?.key);
           const user = await identity(session.authorization, true);
           if (user.username !== session.username) throw new Problem(401, "Geoportal identity changed. Sign in again.");
-          const { mode, definition, exceptions } = await noConflicts(payload, session.authorization, {
+          const { mode, definition, exceptions, collection } = await noConflicts(payload, session.authorization, {
             appendUser: input.collectionAction === "append" ? user : undefined,
             detect: input.collectionAction === "detect", individual: input.individual
           });
           if (input.individual) for (const item of payload.items) {
-            if (exceptions.some(exception => exception.id === item.id)) continue;
+            // An extent exception is provisional: widen only for items nothing else would skip.
+            const earlier = exceptions.findIndex(exception => exception.id === item.id);
+            if (earlier >= 0 && !exceptions[earlier].widenable) continue;
+            let skipped;
             try {
               if (dependencies.thumbnails) await dependencies.thumbnails.check([item], session.username, config.id, req.studioAccount?.key);
               const prior = await lookupItem(item.id, session.authorization);
               if (prior) {
                 const eligible = mode === "append" && canOverwrite(prior, item, user.username);
-                exceptions.push({ id: item.id, error: eligible ? "Already exists in this collection."
+                if (earlier < 0 || !eligible) skipped = { id: item.id, error: eligible ? "Already exists in this collection."
                   : "This ID exists but is not your item in this collection. Choose a new item ID.",
-                  ...(eligible ? { beforeDigest: hash(prior) } : {}) });
+                  ...(eligible ? { beforeDigest: hash(prior) } : {}) };
+                // An own item outside the extent keeps its extent exception and may also be replaced, together with the widening.
+                else exceptions[earlier].beforeDigest = hash(prior);
               }
             } catch (error) {
               if (!await itemFailure(error, session.authorization, user.username)) throw error;
-              exceptions.push({ id: item.id, error: error.message });
+              skipped = { id: item.id, error: error.message };
             }
+            if (skipped) { if (earlier < 0) exceptions.push(skipped); else exceptions[earlier] = skipped; }
           }
+          const widenIds = mode === "append" && input.individual
+            ? exceptions.filter(exception => exception.kind === "extent" && exception.widenable).map(exception => exception.id) : [];
+          const widening = widenIds.length
+            ? { itemIds: widenIds, ...widenedExtent(collection, payload.items.filter(item => widenIds.includes(item.id))) } : undefined;
           const plan = { id: randomUUID(), mode, expires: now() + 10 * 60000, payload,
-            individual: input.individual === true, exceptions,
+            individual: input.individual === true, exceptions, ...(widening ? { widening } : {}),
             expectedCollection: definition, digest: hash(mode === "append" ? { mode, payload, definition } : payload), jobId: null,
             assignOwner: input.assignOwner === true };
           session.plan = plan;
           json(res, 200, { id: plan.id, mode, collectionId: payload.collection.id, itemCount: payload.items.length,
-            ...(plan.individual ? { exceptions: exceptions.map(({ id, error, beforeDigest }) => ({ id, error, canOverwrite: !!beforeDigest })) } : {}),
+            ...(plan.individual ? { exceptions: exceptions.map(({ id, error, beforeDigest, kind, widenable }) =>
+              ({ id, error, canOverwrite: !!beforeDigest, ...(kind ? { kind, widenable } : {}) })) } : {}),
+            ...(widening ? { widening } : {}),
             workflow: "direct", assignOwner: plan.assignOwner, privateAssets, canonicalAssets: input.canonicalAssets === true,
             ...(input.browserAssets === true ? { browserAssets: true, assetGroups: assetPolicy.groups } : {}),
             username: session.username, target: config.target, expiresAt: new Date(plan.expires).toISOString() });
@@ -1256,8 +1491,21 @@ function createTargetBackend(config, dependencies) {
           for (const ids of [overwrite, missingPreviews]) if (!Array.isArray(ids) || ids.length > plan.payload.items.length || new Set(ids).size !== ids.length
             || ids.some(id => !plan.individual || !plan.payload.items.some(item => item.id === id)))
             throw new Problem(400, "Item choices must refer to distinct IDs in this review.");
+          if (input.widenCollection !== undefined && typeof input.widenCollection !== "boolean")
+            throw new Problem(400, "The collection widening choice must be a boolean.");
           if (overwrite.some(id => !plan.exceptions.some(item => item.id === id && item.beforeDigest)))
             throw new Problem(409, "Only existing items explicitly offered for overwrite in this review can be replaced.");
+          // Widening is consent for the items this review offered it for; the extent is then widened only as far as the items still selected need.
+          const offered = plan.widening?.itemIds ?? [];
+          let widened = [];
+          if (input.widenCollection === true) {
+            if (!plan.widening) throw new Problem(409, "Only an append review that offered a wider extent can widen a collection. Review this batch again.");
+            widened = offered.filter(id => !missingPreviews.includes(id)
+              && (overwrite.includes(id) || !plan.exceptions.find(item => item.id === id)?.beforeDigest));
+            if (!widened.length)
+              throw new Problem(409, "No item selected for publication needs a wider extent. Clear the widening option or choose an item that does.");
+          } else if (overwrite.some(id => offered.includes(id)))
+            throw new Problem(409, "Replacing an item outside the collection's extent also needs the collection widened. Choose the widening or clear that replacement.");
           if ([...running.values()].some(job => job.owner === session.username))
             throw new Problem(409, "An import is already running for this account.");
           const ids = [plan.payload.collection.id, ...plan.payload.items.map(item => item.id)];
@@ -1268,11 +1516,13 @@ function createTargetBackend(config, dependencies) {
             collectionSubmitted: false, collectionCreated: false, collectionVerified: false,
             expectedCollection: plan.expectedCollection,
             individual: plan.individual,
+            ...(widened.length ? { widening: { state: "pending", itemIds: widened } } : {}),
             items: plan.payload.items.map(item => {
               const conflict = plan.exceptions.find(entry => entry.id === item.id);
               return { id: item.id, expected: itemEvidence(item), submitted: false, created: false, verified: false, searchable: false,
                 ...(missingPreviews.includes(item.id) ? { error: "Source thumbnail write was not confirmed. Item not submitted; check source storage before retrying." }
                   : overwrite.includes(item.id) ? { overwrite: true, beforeDigest: conflict.beforeDigest }
+                  : widened.includes(item.id) ? {}
                   : conflict ? { error: conflict.error } : {}) };
             }),
             assetAccessVerified: false };
@@ -1288,8 +1538,8 @@ function createTargetBackend(config, dependencies) {
             throw error;
           }
           void execute(job, plan.payload, {
-            ...session.authorization, expires: Math.min(session.expires, now() + 10 * 60000)
-          });
+            ...session.authorization, expires: Math.min(session.expires, now() + importBudget(job.items.length))
+          }, track(job));
           json(res, 202, summary(job)); return;
         }
         if (req.method === "GET" && url.pathname === "/api/geoportal/jobs") {
@@ -1309,7 +1559,11 @@ function createTargetBackend(config, dependencies) {
           else if (job.individual && job.items.some(item => item.error)) {
             job.state = "partial"; job.error = "Some items still need attention. No writes were retried.";
           } else { job.state = "unverified"; job.error = verificationError(job); }
-          await save(job);
+          // A widening may have recorded its lineage on this receipt while the check was running.
+          await amend(job.id, latest => {
+            if (latest.definitionChanges) job.definitionChanges = latest.definitionChanges; else delete job.definitionChanges;
+            return job;
+          });
           json(res, 200, summary(job)); return;
         }
         throw new Problem(404, "Unknown publishing operation.");

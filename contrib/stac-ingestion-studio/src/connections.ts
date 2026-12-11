@@ -4,7 +4,18 @@ import { openSidebar } from "./studio-sidebar.ts";
 
 export type Authentication = { method: "basic" | "arcgis-oauth" | "geoportal-oauth" | "unsupported";
   clientId?: string; portalUrl?: string; callbackUrl?: string };
-export type Destination = { id: string; label: string; target: string; authentication?: Authentication };
+// addedBy and addedAt are Studio's record of who saved the connection; configured marks one set in the deployment's own configuration.
+export type Destination = { id: string; label: string; target: string; authentication?: Authentication;
+  addedBy?: string; addedAt?: string; configured?: boolean };
+// A connection is shared with everyone who can sign in, so who saved it is shown with it.
+export function destinationOwner(destination: Destination): string {
+  const shared = "Shared with everyone who can sign in to Studio.";
+  if (destination.configured) return `Set up in this Studio deployment's configuration. ${shared}`;
+  const by = destination.addedBy ? `by ${destination.addedBy}` : "";
+  const on = destination.addedAt && !Number.isNaN(Date.parse(destination.addedAt))
+    ? `on ${new Date(destination.addedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}` : "";
+  return `${by || on ? `Added ${[by, on].filter(Boolean).join(" ")}.` : "Added before Studio recorded who adds connections."} ${shared}`;
+}
 function element<K extends keyof HTMLElementTagNameMap>(id: string, tag: K): HTMLElementTagNameMap[K] {
   const node = document.getElementById(id);
   if (!node || node.localName !== tag) throw new Error(`Missing connection setup element: ${id}`);

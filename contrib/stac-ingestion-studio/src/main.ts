@@ -33,6 +33,8 @@ import { initializeMcpAuthorization } from "./mcp-authorization.ts";
 import { singleNotice } from "./notices.ts";
 import { logActivity } from "./activity-log.ts";
 import { setupActivityPanel } from "./activity-panel.ts";
+import { setupBackgroundWork } from "./background-work.ts";
+import { setupBackgroundJobs } from "./jobs.ts";
 import { setupSidebar } from "./studio-sidebar.ts";
 import { setupStudioSettings } from "./studio-settings.ts";
 import { setupAssetAccess, setupAssetViewer } from "./asset-access.ts";
@@ -59,7 +61,9 @@ function el<T extends HTMLElement = HTMLElement>(id: string): T {
   return element as T;
 }
 setupSidebar();
+setupBackgroundJobs(studioSession);
 setupActivityPanel(studioSession);
+setupBackgroundWork();
 const controls = {
   id: el<ValueControl>("item-id"), title: el<ValueControl>("item-title"),
   datetime: el<ValueControl>("datetime"), href: el<ValueControl>("href")

@@ -85,6 +85,9 @@ test("HTTP/OpenAPI and MCP harvest authorized STAC, SDMA assets and selected fil
     [1, 2].map(() => ({ readOnlyHint: true, destructiveHint: false, openWorldHint: true })));
   const call = args => mcp("tools/call", { name: "studio_harvest_stac", arguments: { input: args } });
   assert.equal((await call({ url: root, consent: false })).isError, true); assert.equal(stacCalls, 0);
+  // Background reads belong to Studio's browser session, whose jobs an automation credential cannot poll.
+  assert.equal((await post("automation/v1/harvest-stac", { input: { url: root, consent: true, background: true } })).status, 400);
+  assert.equal(stacCalls, 0);
   const harvest = await call({ url: root, consent: true });
   assert.equal(harvest.structuredContent.items[0].assets.data.href, "https://catalog.example.test/file.tif");
   assert.equal(stacCalls, 1);

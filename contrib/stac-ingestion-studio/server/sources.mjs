@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { constants } from "node:fs";
 import { chmod, copyFile, lstat, open, opendir, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { resolve, extname, join, dirname } from "node:path";
-import { canonicalFolder, folderRelative } from "./source-paths.mjs";
+import { canonicalFolder, folderRelative, sameFolder } from "./source-paths.mjs";
 import { createSourceWorker } from "./source-worker.mjs";
 import { S3Client, ListObjectsV2Command, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { fromIni, fromNodeProviderChain, fromTemporaryCredentials } from "@aws-sdk/credential-providers";
@@ -255,7 +255,7 @@ export function productGroups(files) {
 }
 async function localFile(root, path) {
   if (!safePath(path)) throw new SourceError(400, "Select a safe relative source path.");
-  if (await realpath(root) !== root) throw new SourceError(403, "Configured server root must not resolve through symlinks.");
+  if (!sameFolder(root, await realpath(root))) throw new SourceError(403, "Configured server root must not resolve through symlinks.");
   let current = root;
   for (const part of path.split("/")) {
     current = join(current, part);
@@ -426,7 +426,7 @@ export function createSources(config, dependencies = {}) {
     const signal = AbortSignal.timeout(60000);
     let region = null;
     if (kind === "server") {
-      if (await realpath(location) !== location || !(await lstat(location)).isDirectory())
+      if (!sameFolder(location, await realpath(location)) || !(await lstat(location)).isDirectory())
         throw new SourceError(403, "Server source must be a real directory, not a symlink.");
       let entries = 0;
       async function walk(prefix, depth) {
@@ -675,7 +675,7 @@ export function createSources(config, dependencies = {}) {
     if (kind === "server") {
       const parentPath = dirname(thumbnailPath);
       let folder = location;
-      if (await realpath(folder) !== folder) throw new SourceError(403, "NAS source folder must not resolve through symlinks.");
+      if (!sameFolder(folder, await realpath(folder))) throw new SourceError(403, "NAS source folder must not resolve through symlinks.");
       for (const part of parentPath.split("/")) {
         folder = join(folder, part);
         try { await mkdir(folder, { mode: 0o755 }); }

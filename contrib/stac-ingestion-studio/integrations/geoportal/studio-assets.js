@@ -2,7 +2,7 @@ define([
   "app/context/AppUser", "esri4/identity/IdentityManager", "dojo/topic", "app/context/app-topics", "module"
 ], function(AppUser, identityManager, topic, topics, module) {
   "use strict";
-  var pending = null, signingOut = false;
+  var pending = null, signingOut = false, renewal, renewAt = 0;
   var context = new URL("../", new URL(module.uri, window.location.href));
   // The installed module lives at <Geoportal context>/custom/studio-assets.js.
   var prefix = context.pathname + "studio-assets/";
@@ -13,11 +13,12 @@ define([
   }
   function refreshImages(clear) {
     if (!clear && signingOut) return;
-    document.querySelectorAll("img[src]").forEach(function(image) {
-      if (isAsset(image.src)) {
-        var src = image.src;
+    document.querySelectorAll("img[src], img[data-studio-asset-src]").forEach(function(image) {
+      var src = image.getAttribute("src") || image.dataset.studioAssetSrc;
+      if (src && isAsset(src)) {
         image.removeAttribute("src");
-        if (!clear) image.src = src;
+        if (clear) image.dataset.studioAssetSrc = src;
+        else { delete image.dataset.studioAssetSrc; image.src = src; }
       }
     });
   }
@@ -36,10 +37,25 @@ define([
       headers: { Authorization: "Bearer " + credential.token, "X-Geoportal-Assets": "1" }
     }).then(function(response) {
       if (!response.ok) throw new Error("Private asset access could not be verified. Check Geoportal sign-in and group access.");
+      return response.json();
+    }).then(function(session) {
+      if (!Number.isInteger(session.expiresIn) || session.expiresIn < 30 || session.expiresIn > 300)
+        throw new Error("Geoportal returned an invalid private asset session lifetime.");
+      if (signingOut) return;
+      window.clearTimeout(renewal);
+      var delay = (session.expiresIn - 15) * 1000;
+      renewAt = Date.now() + delay;
+      renewal = window.setTimeout(renewIfVisible, delay);
     }).finally(function() { pending = null; });
     return pending;
   }
   function report(error) { window.alert(error.message); }
+  function renewIfVisible() {
+    if (document.hidden || signingOut || !renewAt || Date.now() < renewAt ||
+      !window.AppContext.appUser.isSignedIn()) return;
+    establish().then(function() { refreshImages(false); }).catch(report);
+  }
+  document.addEventListener("visibilitychange", renewIfVisible);
   var started = AppUser.prototype.whenAppStarted;
   AppUser.prototype.whenAppStarted = function() {
     return started.apply(this, arguments).then(function(result) {
@@ -50,12 +66,15 @@ define([
     });
   };
   topic.subscribe(topics.SignedIn, function() {
+    if (signingOut) return;
     establish().then(function() { refreshImages(false); }).catch(report);
   });
   var signOut = AppUser.prototype.signOut;
   AppUser.prototype.signOut = function() {
     var self = this, args = arguments;
     signingOut = true;
+    renewAt = 0;
+    window.clearTimeout(renewal);
     refreshImages(true);
     // Let any in-flight bootstrap finish before revoking its cookie/session.
     return Promise.resolve(pending).catch(function() {}).then(function() {
@@ -63,7 +82,10 @@ define([
         headers: { "X-Geoportal-Assets": "1" } });
     }).then(function(response) {
       if (!response.ok) throw new Error("Private asset sign-out failed. Retry sign-out before leaving Geoportal.");
-      return signOut.apply(self, args);
+      return Promise.resolve(signOut.apply(self, args)).then(function(result) {
+        signingOut = false;
+        return result;
+      });
     }).catch(function(error) { signingOut = false; report(error); });
   };
   document.addEventListener("click", function(event) {

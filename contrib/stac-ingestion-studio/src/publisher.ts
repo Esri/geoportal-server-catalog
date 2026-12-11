@@ -4,18 +4,23 @@ import { geoportalConfiguration, invalidateGeoportalConfiguration } from "./geop
 import { setupAutomation } from "./automation.ts";
 import { setupApiPanel } from "./api-panel.ts";
 import { openSidebar } from "./studio-sidebar.ts";
-import { setupConnections, type Destination } from "./connections.ts";
+import { setupConnections, destinationOwner, type Destination } from "./connections.ts";
 import { setupAdministrators } from "./administrators.ts";
+import { setupAllSources } from "./all-sources.ts";
+import { setupPublisherGroup } from "./publisher-group.ts";
 import { setupSourceSettings } from "./source-setup.ts";
 import { canManageConnections, studioSession } from "./studio-identity.ts";
 import { copyResourceUrl } from "./resource-links.ts";
 import { writeSourceThumbnail, type SourceThumbnailWrite } from "./source-client.ts";
 import { logActivity, type ActivityLevel } from "./activity-log.ts";
 type Session = { signedIn?: boolean; username?: string; csrf?: string; canManageDestinations?: boolean; message?: string; canReuseStudio?: boolean };
+type Extent = { bbox: number[]; interval: (string | null)[] };
 type Plan = { id: string; mode: "create" | "complete-empty" | "append"; workflow?: "direct"; assignOwner?: boolean; privateAssets?: number; canonicalAssets?: boolean; browserAssets?: boolean; assetGroups?: string[]; collectionId: string; itemCount: number; username: string; target: string;
-  exceptions?: { id: string; error: string; canOverwrite: boolean }[] };
+  exceptions?: { id: string; error: string; canOverwrite: boolean; kind?: string; widenable?: boolean }[];
+  widening?: { itemIds: string[]; from: Extent; to: Extent } };
+type Widening = { state: "pending" | "unconfirmed" | "applied" | "refused"; itemIds: string[]; from?: Extent; to?: Extent; error?: string };
 type Job = { id: string; target: string; collectionId: string; state: string; error?: string; publisher?: string;
-  collectionCreated: boolean; collectionVerified: boolean; collectionReused?: boolean; collectionSubmitted?: boolean;
+  collectionCreated: boolean; collectionVerified: boolean; collectionReused?: boolean; collectionSubmitted?: boolean; widening?: Widening;
   collectionCheck?: { status: string; checkedAt: string; action: string };
   items: { id: string; created: boolean; submitted: boolean; verified: boolean; searchable: boolean; searchDifferences?: string[]; storedDifferences?: string[];
     updated?: boolean; overwrite?: boolean; error?: string; verificationError?: string;
@@ -35,6 +40,26 @@ class StudioRequestError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+// One line each for the area and the dates, so a mistaken year or coordinate stands out before the collection changes.
+function describeWidening({ from, to }: { from: Extent; to: Extent }) {
+  const area = (box: number[]) => box.map(value => +value.toFixed(5)).join(", ");
+  const time = (value: string | null | undefined) => value == null ? "open" : value.replace("T", " ").replace(/(?:\.0+)?Z$/, " UTC");
+  const range = (interval: Extent["interval"]) => `${time(interval[0])} to ${time(interval[1])}`;
+  const differs = (before: unknown[], after: unknown[]) => before.some((value, index) => value !== after[index]);
+  return [
+    differs(from.bbox, to.bbox) ? `Area (west, south, east, north): ${area(from.bbox)} → ${area(to.bbox)}` : "Area: unchanged",
+    differs(from.interval, to.interval) ? `Dates: ${range(from.interval)} → ${range(to.interval)}` : "Dates: unchanged"
+  ];
+}
+// A browser may break "2024-06-08" after a hyphen, so each timestamp is wrapped to stay on one line.
+function wholeTimestamps(line: string) {
+  return line.split(/(\d{4}-\d{2}-\d{2} [\d:.]+ UTC)/).map((part, index) => {
+    if (index % 2 === 0) return part;
+    const whole = document.createElement("span");
+    whole.textContent = part;
+    return whole;
+  });
 }
 type NoticeExtras = { action?: { label: string; run: () => void }; log?: ActivityLevel | false; draftCheck?: boolean };
 export function setupPublisher(options: {
@@ -67,6 +92,8 @@ export function setupPublisher(options: {
   const overwriteIds = new Set<string>();
   const sourceThumbnailConsent = element("publisher-source-thumbnail-consent", "calcite-checkbox");
   const sourceThumbnailConsentBlock = element("publisher-source-thumbnail-confirmation", "div");
+  const widenBlock = element("publisher-widen", "div");
+  const widenConsent = element("publisher-widen-consent", "calcite-checkbox");
   const publish = element("publisher-publish", "calcite-button");
   const publishOpen = element("publish-open", "calcite-button");
   const check = element("publisher-check", "calcite-button");
@@ -89,8 +116,15 @@ export function setupPublisher(options: {
   const loggedRunning = new Set<string>();
   let reportUrl: string | null = null;
   let browserFlow: { requestId?: string; popup: Window | null; cancelled: boolean } | null = null;
-  const selectedWrites = () => sourceThumbnailWrites.filter(write => !plan?.exceptions?.some(item => item.id === write.itemId && !overwriteIds.has(item.id)));
-  const publishableItemCount = () => plan ? plan.itemCount - (plan.exceptions?.length ?? 0) + overwriteIds.size : 0;
+  // An item that is outside the collection's extent can be added only by widening; an own item there also needs replacing.
+  const widenOffered = () => (plan?.widening?.itemIds ?? []).filter(id => !plan?.exceptions?.find(item => item.id === id)?.canOverwrite || overwriteIds.has(id));
+  // A reviewed exception is skipped unless this approval brings it back, by replacing it or by widening the collection for it.
+  const reinstated = () => {
+    const widened = new Set(widenConsent.checked ? widenOffered() : []), offered = new Set(plan?.widening?.itemIds);
+    return new Set((plan?.exceptions ?? []).filter(item => widened.has(item.id) || !offered.has(item.id) && overwriteIds.has(item.id)).map(item => item.id));
+  };
+  const selectedWrites = () => sourceThumbnailWrites.filter(write => !plan?.exceptions?.some(item => item.id === write.itemId) || reinstated().has(write.itemId));
+  const publishableItemCount = () => plan ? plan.itemCount - (plan.exceptions?.length ?? 0) + reinstated().size : 0;
   const hasThumbnailConsent = () => !selectedWrites().length || sourceThumbnailConsent.checked;
   const selectedAuthentication = () => destinations.find(entry => entry.id === destinationId)?.authentication || { method: "basic" };
   const usesStudioAuthentication = () => {
@@ -127,7 +161,9 @@ export function setupPublisher(options: {
     account: () => ({ targetId: destinationId, username: account }),
     busy: () => active || workflowBusy
   });
+  setupPublisherGroup();
   setupAdministrators();
+  setupAllSources();
   function restoreReceipt() {
     try { receipt = sessionStorage.getItem(`studio-publish-receipt:${destinationId}`)
       || (destinationId === defaultDestinationId ? sessionStorage.getItem("studio-publish-receipt") : "") || ""; }
@@ -242,6 +278,7 @@ export function setupPublisher(options: {
     }
     element("connection-copy-geoportal", "calcite-button").disabled = active || workflowBusy || !selected;
     element("connection-account-destination", "p").textContent = selected ? `${selected.label} - ${selected.target}` : "Choose a Geoportal destination";
+    element("connection-account-owner", "p").textContent = selected ? destinationOwner(selected) : "";
     if (selected) element("publisher-destination", "p").textContent = selected.target;
     element("publisher-selected-destination", "span").textContent = selected ? `Destination: ${selected.label}` : "Choose a Geoportal destination in Connections.";
     const auth = selectedAuthentication();
@@ -283,6 +320,12 @@ export function setupPublisher(options: {
       `I also authorize adding ${writeCount} missing thumbnail${writeCount === 1 ? "" : "s"} to source storage. Existing files will not be overwritten.`;
     sourceThumbnailConsent.disabled = active || workflowBusy;
     for (const box of element("publisher-exception-list", "ul").querySelectorAll("calcite-checkbox")) box.disabled = active || workflowBusy;
+    const widenCount = widenOffered().length;
+    if (!plan || !widenCount) widenConsent.checked = false;
+    widenConsent.disabled = active || workflowBusy || !widenCount;
+    element("publisher-widen-consent-summary", "span").textContent = !plan?.widening ? ""
+      : widenCount ? `Widen ${plan.collectionId} to include ${widenCount} item${widenCount === 1 ? "" : "s"}`
+        : "Widening is needed only for items you select for overwrite above";
     const count = publishableItemCount();
     publish.textContent = `${plan?.mode === "append" ? "Append" : "Publish"} ${count} item${count === 1 ? "" : "s"}`;
     publish.disabled = active || workflowBusy || !plan || !hasThumbnailConsent() || count < 1;
@@ -575,15 +618,24 @@ export function setupPublisher(options: {
     const verified = job.items.filter(fullyVerified).length;
     const created = job.items.filter(item => item.created || item.updated).length;
     const counts = `${created} of ${job.items.length} accepted, ${verified} verified.`;
+    const widening = job.widening;
+    const wideningCount = widening ? `${widening.itemIds.length} item${widening.itemIds.length === 1 ? "" : "s"}` : "";
+    const wideningNote = !widening ? ""
+      : widening.state === "applied" && widening.from && widening.to
+        ? `${job.collectionId} was widened to include ${wideningCount} and verified in Geoportal. ${describeWidening({ from: widening.from, to: widening.to }).join(". ")}.`
+        : widening.state === "refused" ? `${job.collectionId} was not widened. ${widening.error ?? ""}`.trim()
+          : job.state === "running" ? `Widening ${job.collectionId} first.`
+            : widening.state === "unconfirmed" ? `${job.collectionId} may have been widened, but Studio could not confirm it. Check the collection in Geoportal before trying again.`
+              : `${job.collectionId}'s area and dates were not changed.`;
     const collectionStatus = job.collectionCreated ? "Collection created."
-      : job.collectionReused ? "Existing collection retained."
+      : job.collectionReused ? `Existing collection ${widening?.state === "applied" ? "reused" : "retained"}.`
         : job.collectionSubmitted ? "Collection submission outcome is uncertain. Use Check result (no writes) before starting another plan."
           : "Collection was not submitted.";
     const searchPresentation = new Set(["datetime", "stac_extensions"]);
     const storedOnly = job.state === "unverified" && job.items.length > 0 && job.items.every(item => item.created && item.verified
       && item.searchable && viewsVerified(item) && item.searchDifferences?.length
       && item.searchDifferences.every(field => searchPresentation.has(field)));
-    const message = storedOnly
+    const outcomeMessage = storedOnly
       ? `Imported ${job.items.length} items into ${job.collectionId}. Geoportal search shows its own index date and extensions.`
       : job.state === "completed"
       ? `Imported ${job.collectionId}: ${verified} of ${job.items.length} imagery items verified in Geoportal search. Imagery file access was not checked.`
@@ -591,6 +643,7 @@ export function setupPublisher(options: {
         ? `Importing ${job.collectionId}: ${created} of ${job.items.length} items accepted. You can leave this panel; the server continues.`
         : job.collectionCheck ? `${job.collectionCheck.action} ${counts}`
           : `${job.error || "Import stopped."} ${collectionStatus} ${counts}`;
+    const message = [outcomeMessage, wideningNote].filter(Boolean).join(" ");
     const kind = storedOnly || job.state === "completed" ? "success" : job.state === "running" ? "info" : "warning";
     if (job.state === "running" && !loggedRunning.has(job.id)) {
       loggedRunning.add(job.id);
@@ -763,9 +816,9 @@ export function setupPublisher(options: {
     restoreUsername();
     if (studioSession().signedIn) void refreshSession();
   });
-  async function reviewBatch() {
+  async function reviewBatch(note = "") {
     overwriteIds.clear();
-    plan = null; sourceThumbnailConsent.checked = false; sourceThumbnailWrites = [];
+    plan = null; sourceThumbnailConsent.checked = false; widenConsent.checked = false; sourceThumbnailWrites = [];
     publishOpen.loading = true;
     notice("Checking permissions and IDs. Nothing is published yet.", "info", false);
     const snapshot = options.snapshot();
@@ -802,16 +855,23 @@ export function setupPublisher(options: {
     const collectionAction = plan.mode === "append" ? "Append to the existing collection without changing its definition."
       : plan.mode === "complete-empty" ? "Add to the matching empty collection." : "Create a new collection.";
     const groupCount = plan.assetGroups?.length || 0;
-    element("publisher-plan", "p").textContent =
-      `${plan.username} → ${destinations.find(destination => destination.id === destinationId)?.label || plan.target}. ${itemCount} in ${plan.collectionId}. `
+    const studio = studioSession();
+    const requestedBy = studio.username ? `${studio.username}${studio.role ? ` (${studio.role})` : ""}` : "";
+    element("publisher-plan", "p").textContent = note
+      + `${plan.username} → ${destinations.find(destination => destination.id === destinationId)?.label || plan.target}${studio.username && studio.username !== plan.username ? ` (requested by Studio account ${studio.username})` : ""}. ${itemCount} in ${plan.collectionId}. `
       + collectionAction
       + (snapshot.excluded.length ? ` ${snapshot.excluded.length} incomplete ${snapshot.excluded.length === 1 ? "draft stays" : "drafts stay"} in Review and will not be sent.` : "")
       + (plan.privateAssets ? ` Private assets: publisher${groupCount ? ` and ${groupCount} selected group${groupCount === 1 ? "" : "s"}` : " only"}.` : "");
     const exceptions = [...snapshot.excluded.map(item => ({ ...item, canOverwrite: false })), ...(plan.exceptions || [])];
+    const widenable = new Set(plan.widening?.itemIds);
+    const advice = (item: { id: string; canOverwrite: boolean }) => widenable.has(item.id)
+      ? item.canOverwrite ? "Skipped unless you correct the item, or select it below and widen the collection"
+        : "Skipped unless you widen the collection below or correct the item"
+      : `Skipped unless corrected${item.canOverwrite ? " or selected below" : ""}`;
     element("publisher-exceptions", "div").hidden = !exceptions.length;
     element("publisher-exception-list", "ul").replaceChildren(...exceptions.map(item => {
       const row = document.createElement("li");
-      row.textContent = `${item.id}: ${item.error} Skipped unless corrected${item.canOverwrite ? " or selected below" : ""}.`;
+      row.textContent = `${item.id}: ${item.error} ${advice(item)}.`;
       if (item.canOverwrite) {
         const label = document.createElement("calcite-label"), box = document.createElement("calcite-checkbox");
         label.layout = "inline"; box.scale = "l";
@@ -823,8 +883,19 @@ export function setupPublisher(options: {
       }
       return row;
     }));
+    const widening = plan.widening;
+    widenBlock.hidden = !widening;
+    if (widening) {
+      const itemWord = widening.itemIds.length === 1 ? "item is" : "items are";
+      element("publisher-widen-summary", "p").textContent =
+        `${widening.itemIds.length} ${itemWord} outside the current area or dates of ${plan.collectionId}. Ticking the box below widens only the collection's area and date range, for everyone who uses it, then publishes in the same step. The change shown is the most it can grow, and covers only the items actually published. Existing items are not changed. If an item's location or date is a mistake, correct the item instead.`;
+      element("publisher-widen-change", "p").replaceChildren(
+        ...describeWidening(widening).flatMap((line, index) => [...(index ? ["\n"] : []), ...wholeTimestamps(line)]));
+    }
     element("publisher-plan-details", "p").textContent =
-      `${plan.username} → ${plan.target}\nCollection: ${plan.collectionId} · ${itemCount}\n`
+      `Geoportal account: ${plan.username} on ${plan.target}\n`
+      + (requestedBy ? `Requested by Studio account: ${requestedBy}\n` : "")
+      + `Collection: ${plan.collectionId} · ${itemCount}\n`
       + collectionAction
       + " Includes STAC and ISO 19139 XML."
       + (plan.privateAssets ? `\n${plan.privateAssets} private asset links require verified ArcGIS sign-in. Access: Studio publisher${plan.assetGroups?.length ? ` and ${plan.assetGroups.length} selected ArcGIS group(s): ${plan.assetGroups.join(", ")}` : " only"}. Storage stays private; no imagery service.` : "")
@@ -848,6 +919,7 @@ export function setupPublisher(options: {
     if (approval.open) element("publisher-plan", "p").focus();
   });
   sourceThumbnailConsent.addEventListener("calciteCheckboxChange", render);
+  widenConsent.addEventListener("calciteCheckboxChange", render);
   element("publisher-cancel", "calcite-button").addEventListener("click", () => { approval.open = false; });
   approval.addEventListener("calciteDialogBeforeClose", () => {
     if (!plan) return;
@@ -863,9 +935,11 @@ export function setupPublisher(options: {
     const confirmed = plan;
     if (publishableItemCount() < 1) throw new Error("No eligible items are selected for publication.");
     if (!hasThumbnailConsent()) throw new Error("Authorize source thumbnail writes before publishing.");
+    // Read before the review is cleared: the widening consent belongs to this approval only.
+    const widened = widenConsent.checked ? widenOffered() : [], offered = new Set(confirmed.widening?.itemIds);
     const version = reviewVersion, context = contextVersion;
     const writes = selectedWrites(), failedThumbnailIds: string[] = [];
-    plan = null; sourceThumbnailConsent.checked = false; sourceThumbnailWrites = []; render();
+    plan = null; sourceThumbnailConsent.checked = false; widenConsent.checked = false; sourceThumbnailWrites = []; render();
     const unchanged = () => version === reviewVersion && context === contextVersion;
     if (writes.length) notice("Adding missing thumbnails to their source storage. Existing objects are not overwritten.", "info");
     for (const write of writes) {
@@ -883,8 +957,11 @@ export function setupPublisher(options: {
     catch { throw new Error("Studio could not save the receipt ID in this browser. No catalog import was submitted. Allow session storage and review again."); }
     receipt = planId;
     notice("Submitting this import once. If the connection is interrupted, use Check result; do not repeat it.");
-    await watch(await request<Job>("publish", { planId, confirm: true, ...(overwriteIds.size ? { overwriteIds: [...overwriteIds] } : {}),
-      ...(failedThumbnailIds.length ? { failedThumbnailIds } : {}) }));
+    // Replacing an item that sits outside the collection's extent is part of widening it, so it is sent only with that consent.
+    const widenedIds = widened.filter(id => !failedThumbnailIds.includes(id));
+    const replacements = [...overwriteIds].filter(id => widenedIds.length || !offered.has(id));
+    await watch(await request<Job>("publish", { planId, confirm: true, ...(replacements.length ? { overwriteIds: replacements } : {}),
+      ...(widenedIds.length ? { widenCollection: true } : {}), ...(failedThumbnailIds.length ? { failedThumbnailIds } : {}) }));
   }));
   check.addEventListener("click", () => void perform(async () => {
     await watch(await request<Job>(`reconcile?id=${encodeURIComponent(receipt)}`, {}));
@@ -933,8 +1010,7 @@ export function setupPublisher(options: {
     }
   }
   element("publisher-history-refresh", "calcite-button").addEventListener("click", () => void perform(() => loadHistory()));
-  element("connections-import-history", "calcite-button").addEventListener("click", () => void (async () => {
-    if (active || workflowBusy || !account) return;
+  async function openImportHistory() {
     await connections.close();
     element("workspace-stac", "calcite-button").click();
     element("publisher-history-support", "div").hidden = false;
@@ -946,7 +1022,16 @@ export function setupPublisher(options: {
     }
     element("publisher-history-refresh", "calcite-button").scrollIntoView({ block: "center", behavior: "instant" });
     await element("publisher-history-refresh", "calcite-button").setFocus();
-  })());
+  }
+  element("connections-import-history", "calcite-button").addEventListener("click", () => {
+    if (!active && !workflowBusy && account) void openImportHistory();
+  });
+  // The Log's background work asks for the history too; say why it cannot open instead of doing nothing.
+  document.addEventListener("studioOpenImportHistory", () => {
+    if (account && !active && !workflowBusy) { void openImportHistory(); return; }
+    if (!account) element("workspace-stac", "calcite-button").click();
+    notice(account ? "An import is running. Open the import history when it finishes." : "Sign in to Geoportal, then open the import history.", "info");
+  });
   element("publisher-history-more", "calcite-button").addEventListener("click", () => {
     if (historyOffset !== null) void perform(() => loadHistory(historyOffset || 0));
   });
