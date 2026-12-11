@@ -23,6 +23,7 @@ jobs:
     steps:
       - name: Enable long paths for checkout
         shell: pwsh
+        working-directory: .
         run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
