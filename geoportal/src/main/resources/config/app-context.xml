@@ -37,8 +37,8 @@
   -->
   <beans:bean id="elasticContext" class="com.esri.geoportal.lib.elastic.ElasticContextHttp">
     <beans:property name="clusterName" value="elasticsearch" />
-    <beans:property name="indexName" value="${gpt_indexName:dev_metadata}" />
-    <beans:property name="collectionIndexName" value="${gpt_collectionIndexName:dev_collections}" />
+    <beans:property name="indexName" value="${gpt_indexName:metadata}" />
+    <beans:property name="collectionIndexName" value="${gpt_collectionIndexName:collections}" />
     <beans:property name="indexNameIsAlias" value="true" />
     <beans:property name="autoCreateIndex" value="true" />
     <beans:property name="autoCreateCollectionIndex" value="true" />		
