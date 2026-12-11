@@ -718,6 +718,15 @@ private static String prepareStatus(String status) {
 			requestPayload.put(FieldNames.FIELD_SHAPE_GEO, twoDGeoJson);
 		}
 
+		Object bboxValue = requestPayload.get(FieldNames.FIELD_BBOX);
+		if (bboxValue instanceof String) {
+			Object parsedBbox = new JSONParser(JSONParser.MODE_RFC4627).parse((String) bboxValue);
+			if (!(parsedBbox instanceof JSONArray)) {
+				throw new IllegalArgumentException("bbox must contain a JSON array");
+			}
+			requestPayload.put(FieldNames.FIELD_BBOX, parsedBbox);
+		}
+
 		if (!requestPayload.containsKey(FieldNames.FIELD_ENVELOPE_GEO)
 				&& requestPayload.containsKey(FieldNames.FIELD_BBOX)) {
 			JSONArray bbox = (JSONArray) requestPayload.get(FieldNames.FIELD_BBOX);
