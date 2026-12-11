@@ -97,6 +97,7 @@ define({
         searchCatalog: "Search the Catalog"
       },
       spatialFilter: {
+		spatialRelatonship: "Spatial Relationship",
         label: "Map",
         any: "Any",
         intersects: "Intersects",
@@ -312,6 +313,7 @@ define({
     content: {
       updateButton: "Update",
       applyTo: {
+        groupLabel: "Apply to",
         itemLabel: "Apply change to this item only",
         ownerPattern: "Apply change to all items owned by: {name}",
         sourceUriPattern: "Apply change to all items harvested from: {name}",
@@ -407,6 +409,7 @@ define({
       searchPlaceholder: "Search...",
       collectionTab: "Collection",
       infoTitle: "Collection Info",
+      showInfo: "Show info for {title}",
       viewItems: "View Items",
       zoom: "Zoom",
       exportLabel: "Export",
@@ -640,7 +643,15 @@ define({
 		layerListRemove:"Remove",
 		layerListFullExtent:"Full Extent"
        
+	},	
+	searchMap:{
+		map2D:"2D Map",
+		map3D:"3D Map",
+		spatialFilterMap:"Spatial filter map",
+		previewMap:"Preview map",
+		itemFootprintMap:"Item footprint map",
+		collectionsMap:"Collections map",
+		geoExtentMap:"Geographic extent map"
 	}
-	
   }
 });

@@ -471,6 +471,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       mapView.ui.remove(switchBtnContainer);
       sceneView.ui.add(switchBtnContainer, {position: "top-right", index: 0});
       switchBtn.innerHTML = i18resources.mapViewer.toggleView2d;
+      this._labelViewSurface(sceneView, i18resources.searchMap.map3D);
       
       // Apply the saved viewpoint to the 3D view
       sceneView.goTo(viewpoint).catch(function(error) {
@@ -493,6 +494,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       sceneView.ui.remove(switchBtnContainer);
       mapView.ui.add(switchBtnContainer, {position: "top-right", index: 0});
       switchBtn.innerHTML = i18resources.mapViewer.toggleView3d;
+      this._labelViewSurface(mapView, i18resources.searchMap.map2D);
       
       // Apply the saved viewpoint to the 2D view
       mapView.goTo(viewpoint).then(function() {
@@ -579,6 +581,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       this.mapView = mapView;
       this.sceneView = sceneView;
       this.activeView = mapView;
+      this._labelViewSurface(mapView, i18resources.searchMap.map2D);
       
       // Add initial layer after both views are ready and assigned
       if (!this.mapWasInitialized) {
@@ -638,6 +641,20 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
     			this.sceneView.map.layers.remove(sceneLayerToRemove);
     		}
 		}		
+    },
+
+    /**
+     * Gives the view surface an accessible name (accessibility).
+     */
+    _labelViewSurface: function(view, label) {
+      var self = this;
+      view.when(function() {
+        var surface = self.mapNode && self.mapNode.querySelector(".esri-view-surface");
+        if (surface) {
+          surface.setAttribute("role", "application");
+          surface.setAttribute("aria-label", label);
+        }
+      });
     },
 
     _extractObjectId:function(feature) {

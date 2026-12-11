@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <title>Geoportal Standalone Metadata Editor</title>
 <meta http-equiv="content-type" content="text/html; charset=utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- <link rel="stylesheet" href="//esri.github.io/calcite-bootstrap/assets/css/calcite-bootstrap.css"> -->
 <link rel="stylesheet" href="//js.arcgis.com/3.19/esri/themes/calcite/dijit/calcite.css">
 <link rel="stylesheet" href="//js.arcgis.com/3.19/esri/themes/calcite/esri/esri.css">
@@ -269,9 +269,10 @@
 </script>
 
 <body class="calcite">
-  <div style="margin:20px;">
+  <main style="margin:20px;">
+    <h1 style="font-size:1.25rem;margin:0 0 10px;">Geoportal Standalone Metadata Editor</h1>
     <button onclick="openMetadataEditor()">Open Metadata Editor</button>
-    <span id="idLoading" style="padding-left:10px;"></span>
-  </div>
+    <span id="idLoading" style="padding-left:10px;" role="status"></span>
+  </main>
 </body>
 </html>

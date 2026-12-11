@@ -63,9 +63,15 @@ import java.text.SimpleDateFormat;
 import net.minidev.json.JSONArray;
 import net.minidev.json.JSONObject;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * OGC API: Records service provider.
  */
+@Tag(name = "OGCRECORDS")
 @ApplicationPath("ogcrecords")
 @Path("")
 public class OGCRecordsService extends Application {
@@ -82,6 +88,7 @@ public class OGCRecordsService extends Application {
 
 	@GET
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcLandingPage", summary = "Landing page for the Geoportal Server OGC API - Records.")
 	public Response get(@Context HttpServletRequest hsr) {
 		String response = null;
 		Status status = Response.Status.OK;
@@ -100,6 +107,7 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("/api")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcApi", summary = "The OGC API - Records definition (OpenAPI).")
 	public Response getApi(@Context HttpServletRequest hsr) {
 		String response = null;
 		Status status = Response.Status.OK;
@@ -116,6 +124,7 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("/conformance")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcConformance", summary = "Provides information on OGC API - Records conformance.")
 	public Response getConformance(@Context HttpServletRequest hsr) {
 		String responseJSON = null;
 		Status status = Response.Status.OK;
@@ -135,6 +144,7 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("/collections")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcCollections", summary = "The list of collections.")
 	public Response getCollections(@Context HttpServletRequest hsr) {
 		String responseJSON = null;
 		Status status = Response.Status.OK;
@@ -153,6 +163,7 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("/collections/metadata/queryables")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcCollectionMetadataQueryables", summary = "The queryables of the metadata collection.")
 	public Response getCollectionQueryable(@Context HttpServletRequest hsr) {
 		String responseJSON = null;
 		Status status = Response.Status.OK;
@@ -170,6 +181,7 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("/collections/metadata")
 	@Produces(MediaType.APPLICATION_JSON)
+	@Operation(operationId = "ogcCollectionMetadata", summary = "The metadata collection.")
 	public Response getCollectionMetadata(@Context HttpServletRequest hsr) {
 		String responseJSON = null;
 		Status status = Response.Status.OK;
@@ -187,11 +199,23 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Produces(MediaType.APPLICATION_JSON)
 	@Path("/collections/metadata/items")
-	public Response getItems(@Context HttpServletRequest hsr, @QueryParam("limit") int limit,
-			@QueryParam("bbox") String bbox, @QueryParam("datetime") String datetime,
-			@QueryParam("title") String title,
-			@QueryParam("provider") String provider,
+	@Operation(operationId = "ogcCollectionMetadataItems", summary = "Metadata collection items.")
+	public Response getItems(@Context HttpServletRequest hsr,
+			@Parameter(description = "The number of items to return. Minimum = 1. Maximum = 10000. Default = 10.",
+			    schema = @Schema(minimum = "0", maximum = "10000"))
+			@QueryParam("limit") int limit,
+			@Parameter(description = "Only features that have a geometry that intersects the bounding box are selected (xmin,ymin,xmax,ymax).",
+			    example = "-171.791110603,18.91619,-66.96466,71.3577635769")
+			@QueryParam("bbox") String bbox,
+			@Parameter(description = "Either a date-time or an interval, open or closed (RFC 3339). Open intervals are expressed using double-dots.",
+			    example = "2023-06-12T23:20:50Z/..")
+			@QueryParam("datetime") String datetime,
+			@Parameter(description = "Only features with this title are selected") @QueryParam("title") String title,
+			@Parameter(description = "Only features owned by this provider are selected") @QueryParam("provider") String provider,
+			@Parameter(description = "Features matching the supplied query (JSON Elasticsearch Query DSL). Other queryables are ignored.",
+			    example = "{\"query\":{\"bool\":{\"must\":[{\"match\":{\"sys_owner_s\":\"admin\"}}]}}}")
 			@QueryParam("querydsl") String querydsl,
+			@Parameter(description = "Paging cursor (from the 'next' link of a previous response)")
 			@QueryParam("search_after") String search_after)
 			throws UnsupportedEncodingException {
 		String responseJSON = null;
@@ -240,7 +264,9 @@ public class OGCRecordsService extends Application {
 	@GET
 	@Path("collections/metadata/items/{id}")
 	@Produces(MediaType.APPLICATION_JSON)
-	public Response getItem(@Context HttpServletRequest hsr, @PathParam("id") String id) {
+	@Operation(operationId = "ogcCollectionMetadataItem", summary = "Get a record.")
+	public Response getItem(@Context HttpServletRequest hsr,
+			@Parameter(description = "The record id") @PathParam("id") String id) {
 		String responseJSON = null;
 		String response = "";
 		Status status = Response.Status.OK;	

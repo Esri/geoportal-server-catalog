@@ -15,8 +15,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
-
+@Tag(name = "AUTHENTICATION")
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -26,9 +29,14 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
-    @PostMapping("/arcgis")
+    @PostMapping(path = "/arcgis", consumes = "application/x-www-form-urlencoded")
     @ResponseBody
-    public ResponseEntity<?> authenticateWithArcgis(@RequestParam("arcgis_token") String accessToken)  {       
+    @Operation(operationId = "authArcgis",
+        summary = "Exchange an ArcGIS token for a Geoportal JWT token.",
+        description = "Validates the ArcGIS token, resolves the ArcGIS user and roles, and issues a Geoportal JWT access token.")
+    public ResponseEntity<?> authenticateWithArcgis(
+        @Parameter(description = "The ArcGIS access token", required = true)
+        @RequestParam("arcgis_token") String accessToken)  {       
 		
 	    if (accessToken == null || accessToken.isEmpty()) {
 	        return ResponseEntity.badRequest().body("Missing 'arcgis_token' in request body");

@@ -7,10 +7,10 @@
     <div class="g-search-results-sort" data-dojo-attach-point="sortOptionsBtnNode">
       <div class="g-search-results-sort-container">
         <a class="g-search-results-sort-link dropdown-toggle" href="javascript:void(0)"
-          aria-label="Dropdown Menu"
-          data-bs-toggle="dropdown" "id":"sortOptDropdownMenuLink"
+          role="button" aria-haspopup="true" aria-expanded="false"
+          data-bs-toggle="dropdown" id="sortOptDropdownMenuLink"
         >
-          <svg class="g-search-results-sort-link-icon" viewBox="0 0 24 24">
+          <svg class="g-search-results-sort-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path fill="currentColor" d="M3,13H15V11H3M3,6V8H21V6M3,18H9V16H3V18Z" />
           </svg>
 
@@ -20,7 +20,7 @@
             <path d="M7,10L12,15L17,10H7Z" />
           </svg> -->
         </a>
-        <ul class="dropdown-menu" "aria-labelledby":"sortOptDropdownMenuLink">
+        <ul class="dropdown-menu" aria-labelledby="sortOptDropdownMenuLink">
            <li data-role="sortOption">
              <a href="javascript:void(0)" "class"= "small" data-dojo-attach-point="sortRelevanceBtn">
                ${i18n.search.sort.byRelevance}

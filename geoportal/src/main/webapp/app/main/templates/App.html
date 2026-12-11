@@ -1,12 +1,15 @@
 <div class="g-app" data-dojo-attach-point="contentNode">
+  <div role="banner">
   <a class="offscreen skip-to-content" href="#searchBox">
     Skip to main content
   </a>
 
+  <h1 class="visually-hidden">${i18n.nav.brand}</h1>
+
   <nav class="g-header navbar">
  	<div class="container-fluid">
 	    <figure class="g-branding"  data-dojo-attach-event="onclick: _onHome">
-	      <img class="g-brand-logo" src="images/esri-logo-sym.png" />
+	      <img class="g-brand-logo" src="images/esri-logo-sym.png" alt="Esri logo" />
 	      <span class="navbar-brand">${i18n.nav.brand}</span>
 	    </figure>
 	
@@ -48,7 +51,6 @@
         <a
           class="nav-link dropdown-toggle"
           href="javascript:void(0)"
-          aria-label="Dropdown Menu"
           data-bs-toggle="dropdown"
           aria-expanded="false"
         >
@@ -103,10 +105,10 @@
         <a
           href="javascript:void(0)"
           class="dropdown-toggle g-user"
-          aria-label="Dropdown Menu"
           data-bs-toggle="dropdown"
+          aria-expanded="false"
         >
-          <img class="g-user-thumb" src="images/account-placehold.svg" />
+          <img class="g-user-thumb" src="images/account-placehold.svg" alt="User account" />
           <span class="g-username" data-dojo-attach-point="usernameNode"></span>
         </a>
 
@@ -154,8 +156,10 @@
     </div>
     </div>
   </nav>
+  </div>
 
-  <div class="tab-content" id="myTabContent">
+
+  <div class="tab-content" id="myTabContent" role="main">
     <div id="searchPanel" role="tabpanel" class="tab-pane fade show active">
       <div
         data-dojo-type="app/main/SearchPanel"
@@ -189,7 +193,7 @@
     </div>
   </div>
 
-  <div class="g-footer">
+  <div class="g-footer" role="contentinfo">
     <div class="g-footer-row">
       <span>${i18n.footer.copyright}</span>
 

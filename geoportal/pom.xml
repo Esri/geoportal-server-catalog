@@ -405,6 +405,15 @@
             <artifactId>antlr4-runtime</artifactId>
             <version>4.13.1</version>
         </dependency>
+
+        <!-- OpenAPI 3 documentation annotations used on the REST services
+             (the OpenAPI document is generated at runtime by
+             com.esri.geoportal.service.openapi.OpenApiGenerator) -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations-jakarta</artifactId>
+            <version>2.2.41</version>
+        </dependency>
     </dependencies>
   
     <build>

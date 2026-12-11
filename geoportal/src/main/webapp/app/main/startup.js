@@ -1,4 +1,6 @@
-require(["app","dojo/i18n!app/nls/resources"],function(app,i18n) {
+require(["app","dojo/i18n!app/nls/resources","dojo/_base/kernel"],function(app,i18n,kernel) {
+  if (kernel.locale) document.documentElement.setAttribute("lang",kernel.locale);
+
   var isIE = navigator.userAgent.indexOf("MSIE ")!=-1 || navigator.userAgent.indexOf("Trident/")!=-1;
   if (!isIE) {
     document.getElementById("app-loading-node").style.display = "block";
