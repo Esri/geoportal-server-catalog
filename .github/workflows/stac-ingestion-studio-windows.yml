@@ -21,6 +21,9 @@ jobs:
       run:
         working-directory: contrib/stac-ingestion-studio
     steps:
+      - name: Enable long paths for checkout
+        shell: pwsh
+        run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
