@@ -140,6 +140,7 @@ function(declare, lang, array, string, topic, xhr, on,dojoQuery, appTopics, domS
       this._renderFootprint(item);
       
       this._renderItemLinks(hit._id,item);
+      this._renderZoomTo(item);
       //https://github.com/EsriPS/exxonmobil-gsdb/issues/15
       if(AppContext.appConfig.searchResults.showLinks && links.length >0)
     	  this._renderLinksDropdown(item,links);
@@ -340,6 +341,53 @@ function(declare, lang, array, string, topic, xhr, on,dojoQuery, appTopics, domS
           xmlNode.style.visibility = "hidden";
           xmlNode.style.display = "none";
         }
+      }
+    },
+    
+    _getItemExtent: function(item) {
+      var xmin, ymin, xmax, ymax, coords;
+      var env = item && item.envelope_geo;
+      if (lang.isArray(env)) env = env.length > 0 ? env[0] : null;
+      coords = env && env.coordinates;
+      if (lang.isArray(coords) && coords.length >= 2 &&
+          lang.isArray(coords[0]) && lang.isArray(coords[1])) {
+        // envelope corners are [[minx,maxy],[maxx,miny]]; normalize regardless of order
+        xmin = Math.min(coords[0][0], coords[1][0]);
+        xmax = Math.max(coords[0][0], coords[1][0]);
+        ymin = Math.min(coords[0][1], coords[1][1]);
+        ymax = Math.max(coords[0][1], coords[1][1]);
+      } else if (item && item.shape_geo && lang.isArray(item.shape_geo.coordinates) &&
+          lang.isArray(item.shape_geo.coordinates[0])) {
+        xmin = 180; xmax = -180; ymin = 90; ymax = -90;
+        array.forEach(item.shape_geo.coordinates[0], function(c) {
+          if (lang.isArray(c) && c.length >= 2) {
+            xmin = Math.min(xmin, c[0]); xmax = Math.max(xmax, c[0]);
+            ymin = Math.min(ymin, c[1]); ymax = Math.max(ymax, c[1]);
+          }
+        });
+      }
+      var ok = [xmin, ymin, xmax, ymax].every(function(v) {
+        return typeof v === "number" && isFinite(v);
+      });
+      if (!ok || xmin > xmax || ymin > ymax) return null;
+      return {xmin: xmin, ymin: ymin, xmax: xmax, ymax: ymax};
+    },
+
+    _renderZoomTo: function(item) {
+      if (AppContext.appConfig.searchResults.showZoomTo) {
+        // gets the extent of the item and then zooms the search map to that extent.
+        var extent = this._getItemExtent(item);
+        if (!extent) return;
+        var label = string.substitute(i18n.item.actions.titleFormat, {action: i18n.item.actions.zoomTo, title: item.title});
+        domConstruct.create("a",{
+          href: "javascript:void(0)",
+          innerHTML: i18n.item.actions.zoomTo,
+          title: label,
+          "aria-label": label,
+          onclick: function() {
+            topic.publish(appTopics.ZoomToItemRequested,{item: item, extent: extent});
+          }
+        },this.actionsNode);
       }
     },
 

@@ -276,6 +276,7 @@ define({
         json: "JSON",
         links: "Links",
         addToMap: "Add to Map",
+        zoomTo: "Zoom To",
         preview: "Preview",
         titleFormat: "${action} - ${title}",
         options: {
