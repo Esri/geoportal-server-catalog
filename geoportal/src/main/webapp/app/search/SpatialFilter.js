@@ -251,14 +251,16 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
         if (this.dropPane && !this.dropPane.get("open")) {
           this.dropPane.set("open", true);
         }
+        var xmin = env.xmin, ymin = env.ymin, xmax = env.xmax, ymax = env.ymax;
+        // west > east means the extent crosses the antimeridian; unwrap it so it stays contiguous
+        if (xmin > xmax) xmax += 360;
         // pad degenerate (point) or very small extents so the map does not zoom in too far
         var minSize = 0.01;
-        var xmin = env.xmin, ymin = env.ymin, xmax = env.xmax, ymax = env.ymax;
         if ((xmax - xmin) < minSize) { xmin -= minSize / 2; xmax += minSize / 2; }
         if ((ymax - ymin) < minSize) { ymin -= minSize / 2; ymax += minSize / 2; }
         var geometry = new Extent({
-          xmin: Math.max(xmin, -180), ymin: Math.max(ymin, -90),
-          xmax: Math.min(xmax, 180), ymax: Math.min(ymax, 90),
+          xmin: xmin, ymin: Math.max(ymin, -90),
+          xmax: xmax, ymax: Math.min(ymax, 90),
           spatialReference: new SpatialReference(4326)
         });
         var target = geometry;

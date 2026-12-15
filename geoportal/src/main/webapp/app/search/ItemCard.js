@@ -344,18 +344,57 @@ function(declare, lang, array, string, topic, xhr, on,dojoQuery, appTopics, domS
       }
     },
     
+    // Returns the smallest longitude arc covering all [west,east] intervals.
+    // Intervals with west > east cross the antimeridian; so may the result.
+    _mergeLongitudes: function(intervals) {
+      var arcs = [];
+      for (var i = 0; i < intervals.length; i++) {
+        var w = intervals[i][0], e = intervals[i][1];
+        var width = (e >= w) ? (e - w) : (e - w + 360);
+        if (width >= 360) return [-180, 180];
+        arcs.push([w, w + width]);
+      }
+      arcs.sort(function(a, b) {return a[0] - b[0];});
+      var merged = [arcs[0].slice()];
+      for (var j = 1; j < arcs.length; j++) {
+        var last = merged[merged.length - 1];
+        if (arcs[j][0] <= last[1]) last[1] = Math.max(last[1], arcs[j][1]);
+        else merged.push(arcs[j].slice());
+      }
+      // the covering arc is the complement of the largest gap between merged arcs (incl. the wrap-around gap)
+      var n = merged.length;
+      var gapAfter = n - 1, maxGap = merged[0][0] + 360 - merged[n - 1][1];
+      for (var k = 0; k < n - 1; k++) {
+        var gap = merged[k + 1][0] - merged[k][1];
+        if (gap > maxGap) {maxGap = gap; gapAfter = k;}
+      }
+      if (maxGap <= 0) return [-180, 180];
+      var west = merged[(gapAfter + 1) % n][0];
+      var east = merged[gapAfter][1];
+      while (east > 180) east -= 360;
+      return [west, east];
+    },
+
     _getItemExtent: function(item) {
-      var xmin, ymin, xmax, ymax, coords;
-      var env = item && item.envelope_geo;
-      if (lang.isArray(env)) env = env.length > 0 ? env[0] : null;
-      coords = env && env.coordinates;
-      if (lang.isArray(coords) && coords.length >= 2 &&
-          lang.isArray(coords[0]) && lang.isArray(coords[1])) {
-        // envelope corners are [[minx,maxy],[maxx,miny]]; normalize regardless of order
-        xmin = Math.min(coords[0][0], coords[1][0]);
-        xmax = Math.max(coords[0][0], coords[1][0]);
-        ymin = Math.min(coords[0][1], coords[1][1]);
-        ymax = Math.max(coords[0][1], coords[1][1]);
+      var xmin, ymin, xmax, ymax;
+      var envs = item && item.envelope_geo;
+      if (envs && !lang.isArray(envs)) envs = [envs];
+      var lons = [];
+      array.forEach(envs || [], function(env) {
+        var c = env && env.coordinates;
+        if (lang.isArray(c) && c.length >= 2 && lang.isArray(c[0]) && lang.isArray(c[1]) &&
+            [c[0][0], c[0][1], c[1][0], c[1][1]].every(function(v) {return typeof v === "number" && isFinite(v);})) {
+          // envelope corners are [[west,north],[east,south]]; west > east is kept (antimeridian crossing)
+          lons.push([c[0][0], c[1][0]]);
+          var s = Math.min(c[0][1], c[1][1]), n = Math.max(c[0][1], c[1][1]);
+          ymin = (ymin === undefined) ? s : Math.min(ymin, s);
+          ymax = (ymax === undefined) ? n : Math.max(ymax, n);
+        }
+      });
+      if (lons.length > 0) {
+        var merged = this._mergeLongitudes(lons);
+        xmin = merged[0];
+        xmax = merged[1];
       } else if (item && item.shape_geo && lang.isArray(item.shape_geo.coordinates) &&
           lang.isArray(item.shape_geo.coordinates[0])) {
         xmin = 180; xmax = -180; ymin = 90; ymax = -90;
@@ -369,7 +408,7 @@ function(declare, lang, array, string, topic, xhr, on,dojoQuery, appTopics, domS
       var ok = [xmin, ymin, xmax, ymax].every(function(v) {
         return typeof v === "number" && isFinite(v);
       });
-      if (!ok || xmin > xmax || ymin > ymax) return null;
+      if (!ok || ymin > ymax) return null;
       return {xmin: xmin, ymin: ymin, xmax: xmax, ymax: ymax};
     },
 
