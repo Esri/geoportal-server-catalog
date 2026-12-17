@@ -31,6 +31,9 @@ define([],function(){var obj={
   /* params - {item:item} */
   OnMouseLeaveResultItem: "app/OnMouseLeaveResultItem",
   
+  /* params - {item:item, extent:{xmin,ymin,xmax,ymax} (WGS84)} */
+  ZoomToItemRequested: "app/ZoomToItemRequested",
+  
   /* params - {searchPane:obj} */
   RefreshSearchResultPage: "app/RefreshSearchResultPage",
   

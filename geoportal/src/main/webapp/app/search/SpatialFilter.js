@@ -210,6 +210,10 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
         if (self._highlighted) self._highlighted.visible = false;
       }));
 
+      this.own(topic.subscribe(appTopics.ZoomToItemRequested,function(params){
+        self.zoomToExtent(params && params.extent);
+      }));
+
       var positionLocator = true;
       this.own(aspect.after(this.dropPane,"_setOpenAttr",function() {
         if (positionLocator && self.view && self.view.map._slider && self._locator) {
@@ -231,6 +235,47 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
         this._clearTmpHandles();
       } catch(ex) {}
       this.inherited(arguments);
+    },
+
+    _getGeographicExtent: function() {
+      var extent = this.view && this.view.extent;
+      if (!extent) return null;
+      if (extent.spatialReference && extent.spatialReference.isWGS84) return extent;
+      return webMercatorUtils.webMercatorToGeographic(extent, false);
+    },
+
+    zoomToExtent: function(env) {
+      var view = this.view;
+      if (!view || !env) return;
+      try {
+        if (this.dropPane && !this.dropPane.get("open")) {
+          this.dropPane.set("open", true);
+        }
+        var xmin = env.xmin, ymin = env.ymin, xmax = env.xmax, ymax = env.ymax;
+        // west > east means the extent crosses the antimeridian; unwrap it so it stays contiguous
+        if (xmin > xmax) xmax += 360;
+        // pad degenerate (point) or very small extents so the map does not zoom in too far
+        var minSize = 0.01;
+        if ((xmax - xmin) < minSize) { xmin -= minSize / 2; xmax += minSize / 2; }
+        if ((ymax - ymin) < minSize) { ymin -= minSize / 2; ymax += minSize / 2; }
+        var geometry = new Extent({
+          xmin: xmin, ymin: Math.max(ymin, -90),
+          xmax: xmax, ymax: Math.min(ymax, 90),
+          spatialReference: new SpatialReference(4326)
+        });
+        var target = geometry;
+        if (webMercatorUtils.canProject(geometry, view.spatialReference)) {
+          target = webMercatorUtils.project(geometry, view.spatialReference);
+        }
+        view.when(function() {
+          return view.goTo(target.expand(1.2));
+        }).catch(function(err) {
+          if (err && err.name !== "AbortError") console.warn("SpatialFilter.zoomToExtent", err);
+        });
+      } catch(ex) {
+        console.warn("SpatialFilter.zoomToExtent");
+        console.warn(ex);
+      }
     },
 
     _clearTmpHandles: function() {
@@ -416,14 +461,11 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
       
       reactiveUtils.when(() => this.view.stationary === true, () => {    	 
     	  // Get the new extent of the view only when view is stationary.
-    	  if (this.view.extent) {
-    		  if (this.getRelation() !== "any") 
-    			 {    			
-    			  var proJExtent = webMercatorUtils.webMercatorToGeographic(this.view.extent, false)
-    			  this.map.geographicExtent = proJExtent;
-    			  this.search();
-    			 }
-    	  	}
+    	  if (this.view.extent && this.map) {
+    		  // always track the current extent so switching relations never uses a stale extent
+    		  this.map.geographicExtent = this._getGeographicExtent();
+    		  if (this.getRelation() !== "any") this.search();
+    	  }
     	});
 
     },
@@ -495,7 +537,7 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
 
       if (map && relation !== "any") {
         //console.warn("map.geographicExtent",map.geographicExtent);
-        var env = map.geographicExtent;
+        var env = this._getGeographicExtent() || map.geographicExtent;
         if (env) {
           env1 = {xmin:env.xmin,ymin:env.ymin,xmax:env.xmax,ymax:env.ymax};
           if (map.wrapAround180) {
