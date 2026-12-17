@@ -39,11 +39,12 @@ define(["dojo/_base/declare",
         "../gs/widget/SearchPane",
         "../gs/widget/WidgetContext",
         "../gs/base/LayerProcessor",
-        "app/context/AppClient"], 
+        "app/context/AppClient",
+        "app/etc/util"], 
 function(declare, lang, Templated, template, i18n, i18resources, domConstruct, Deferred,
 		Map, MapView, SceneView, TileLayer, MapImageLayer, FeatureLayer, CSVLayer,WFSLayer, SearchWidget, LayerList, FeatureTable,
 		Legend, Home, Expand, BasemapGallery, reactiveUtils,
-		SearchPane, WidgetContext, LayerProcessor, AppClient) {
+		SearchPane, WidgetContext, LayerProcessor, AppClient, util) {
 
   var oThisClass = declare([Templated], {
 
@@ -108,7 +109,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       var sceneView = views.sceneView;
       
       // Add custom basemap layer if specified
-      this._addCustomBasemapLayer(views.map, mapProps);
+      this._addCustomBasemapLayer(views.map, {basemapUrl: views.basemapUrl, isTiled: views.isTiled});
       
       // Initialize widgets and setup when map view is ready
       mapView.when(lang.hitch(this, function() {
@@ -139,7 +140,16 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       }
       
       var map = new Map({basemap: mapProps.basemap});
-      var map3D = new Map({basemap: mapProps.threeDBasemap, ground: "world-elevation"});
+      var map3DProps = {ground: mapProps.threeDGround || "world-elevation"};
+      if (typeof mapProps.threeDBasemap === "string" && mapProps.threeDBasemap.length > 0) {
+        map3DProps.basemap = mapProps.threeDBasemap;
+      }
+      var map3D = new Map(map3DProps);
+      var threeDUrl = map3DProps.basemap ? null : mapProps.threeDBasemapUrl;
+      if (typeof threeDUrl === "string" && threeDUrl.length > 0) {
+        threeDUrl = util.checkMixedContent(threeDUrl);
+        map3D.add(mapProps.threeDIsTiled ? new TileLayer({url: threeDUrl}) : new MapImageLayer({url: threeDUrl}));
+      }
       
       var mapView = new MapView({
         container: this.mapNode,
@@ -174,9 +184,9 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
         v = util.checkMixedContent(v);
         var basemap;
         if (!mapProps.isTiled) {
-          basemap = new MapImageLayer(v);
+          basemap = new MapImageLayer({url: v});
         } else {
-          basemap = new TileLayer(v);
+          basemap = new TileLayer({url: v});
         }
         map.add(basemap);
       }

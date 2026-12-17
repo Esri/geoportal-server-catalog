@@ -2,9 +2,8 @@ define(["dojo/_base/declare",
         "dojo/_base/lang",
         "dojo/Deferred",
         "dojo/request",
-        "app/context/AppUser",
-        "esri4/Basemap"],
-function(declare, lang, Deferred, dojoRequest, AppUser, esriBasemaps) {
+        "app/context/AppUser"],
+function(declare, lang, Deferred, dojoRequest, AppUser) {
 
   /**
    * Recursively Object.freeze() an object graph so that none of its own
@@ -102,21 +101,59 @@ function(declare, lang, Deferred, dojoRequest, AppUser, esriBasemaps) {
       }
     },
 
+    /**
+     * Resolve a custom (e.g. locally hosted) basemap. ArcGIS JS 4.x has no
+     * registry of named basemaps, so "geoportalCustom" (or a basemap given as a
+     * service URL) is translated to searchMap.basemapUrl with searchMap.basemap
+     * removed. The map panels (SpatialFilter, MapPanel, CollectionsPanel) then
+     * add basemapUrl as a TileLayer (isTiled=true) or MapImageLayer.
+     * Runs before the config is frozen.
+     */
     _applyBasemapOverride: function(cfg) {
       cfg = cfg || this.appConfig;
-      if (esriBasemaps && cfg && cfg.searchMap &&
-          typeof cfg.searchMap.basemap === "string") {
-        var basemap = cfg.searchMap.basemap;
-        if (basemap.indexOf("http://") === 0 || basemap.indexOf("https://") === 0) {
-          esriBasemaps.geoportalCustom = {
-            baseMapLayers: [{url: basemap}]
-          };
-          cfg.searchMap.basemap = "geoportalCustom";
+      var sm = cfg && cfg.searchMap;
+      if (!sm || typeof sm.basemap !== "string") return cfg;
+      var isUrl = function(s) {
+        return typeof s === "string" && /^(https?:)?\/\//i.test(s.trim());
+      };
+      var basemap = sm.basemap.trim();
+      if (isUrl(basemap)) {
+        sm.basemapUrl = basemap;
+        delete sm.basemap;
+      } else if (basemap === "geoportalCustom") {
+        if (isUrl(sm.basemapUrl)) {
+          sm.basemapUrl = sm.basemapUrl.trim();
+          delete sm.basemap;
+        } else {
+          console.warn("searchMap.basemap is 'geoportalCustom' but searchMap.basemapUrl is not a valid URL; using 'topo-vector'.");
+          sm.basemap = "topo-vector";
+          delete sm.basemapUrl;
+        }
+      }
+
+      // 3D (SceneView) basemap: same convention using threeDBasemap,
+      // threeDBasemapUrl and threeDIsTiled. For "geoportalCustom" without a
+      // threeDBasemapUrl, the 2D basemapUrl/isTiled values are reused.
+      var b3 = typeof sm.threeDBasemap === "string" ? sm.threeDBasemap.trim() : "";
+      if (isUrl(b3)) {
+        sm.threeDBasemapUrl = b3;
+        delete sm.threeDBasemap;
+      } else if (b3 === "geoportalCustom") {
+        if (!isUrl(sm.threeDBasemapUrl) && isUrl(sm.basemapUrl)) {
+          sm.threeDBasemapUrl = sm.basemapUrl;
+          if (typeof sm.threeDIsTiled === "undefined") sm.threeDIsTiled = sm.isTiled;
+        }
+        if (isUrl(sm.threeDBasemapUrl)) {
+          sm.threeDBasemapUrl = sm.threeDBasemapUrl.trim();
+          delete sm.threeDBasemap;
+        } else {
+          console.warn("searchMap.threeDBasemap is 'geoportalCustom' but no valid URL is configured; using 'streets-vector'.");
+          sm.threeDBasemap = "streets-vector";
+          delete sm.threeDBasemapUrl;
         }
       }
       return cfg;
     }
-
   });
 
   return oThisClass;
