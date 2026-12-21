@@ -68,8 +68,11 @@ define([
               var params = new ProjectParameters();
               params.geometries = [extent];
               params.outSpatialReference = view.spatialReference;
-              //const url = "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Utilities/Geometry/GeometryServer";
-              const url = "https://utility.arcgisonline.com/ArcGIS/rest/services/Geometry/GeometryServer";
+              const defaultUrl = "https://sampleserver6.arcgisonline.com/arcgis/rest/services/Utilities/Geometry/GeometryServer";
+              const url = AppContext.appConfig.preview.geometryServiceUrl;
+			  if (!url || url.trim() === "") {
+				url = defaultUrl;
+				}				
               _gs.project(url, params).then(function (result) {
                 if (result.length > 0) {
                   view.goTo(result[0]);
