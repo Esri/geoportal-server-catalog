@@ -26,7 +26,8 @@ load("classpath:metadata/js/EvaluatorFor_DC.js");
 load("classpath:metadata/js/EvaluatorFor_FGDC.js");
 load("classpath:metadata/js/EvaluatorFor_ISO.js");
 load("classpath:metadata/js/EvaluatorFor_ISO_extended.js"); // add  extended class
-load("classpath:metadata/js/EvaluatorFor_ISO19115_3.js");
+load("classpath:metadata/js/EvaluatorFor_ISO19115_3_1.js");
+load("classpath:metadata/js/EvaluatorFor_ISO19115_3_2.js");
 load("classpath:metadata/js/GML.js");
 load("classpath:metadata/js/JsonEvaluator.js");
 
@@ -164,6 +165,39 @@ G._initializeTask = function(mdoc) {
   nsmap.put("dqc", "http://standards.iso.org/iso/19157/-2/dqc/1.0");
   nsmap.put("gco3", "http://standards.iso.org/iso/19115/-3/gco/1.0");
   nsmap.put("gfc", "http://standards.iso.org/iso/19110/gfc/1.1");
+  
+  /* ISO 19115-3 version 2 with ISO 19110 */
+  nsmap.put("msr2", "http://standards.iso.org/iso/19115/-3/msr/2.0");
+  nsmap.put("fcc2", "https://schemas.isotc211.org/19110/-/fcc/2.1");
+  nsmap.put("cit2", "http://standards.iso.org/iso/19115/-3/cit/2.0");
+  nsmap.put("mex2", "http://standards.iso.org/iso/19115/-3/mex/1.0");
+  nsmap.put("gcx2", "http://standards.iso.org/iso/19115/-3/gcx/1.0");
+  nsmap.put("mmi2", "http://standards.iso.org/iso/19115/-3/mmi/1.0");
+  nsmap.put("mdb2", "http://standards.iso.org/iso/19115/-3/mdb/2.0");
+  nsmap.put("md22", "http://standards.iso.org/iso/19115/-3/md2/2.0");
+  nsmap.put("mda2", "http://standards.iso.org/iso/19115/-3/mda/2.0");
+  nsmap.put("md12", "http://standards.iso.org/iso/19115/-3/md1/2.0");
+  nsmap.put("mpc2", "http://standards.iso.org/iso/19115/-3/mpc/1.0");
+  nsmap.put("cat2", "http://standards.iso.org/iso/19115/-3/cat/1.0");
+  nsmap.put("gco2", "http://standards.iso.org/iso/19115/-3/gco/1.0");
+  nsmap.put("lan2", "http://standards.iso.org/iso/19115/-3/lan/1.0");
+  nsmap.put("gmw2", "http://standards.iso.org/iso/19115/-3/gmw/1.0");
+  nsmap.put("gfc2", "https://schemas.isotc211.org/19110/-/gfc/2.1");
+  nsmap.put("mco2", "http://standards.iso.org/iso/19115/-3/mco/1.0");
+  nsmap.put("mrs2", "http://standards.iso.org/iso/19115/-3/mrs/1.0");
+  nsmap.put("dqc2", "http://standards.iso.org/iso/19157/-2/dqc/1.0");
+  nsmap.put("gml2", "http://www.opengis.net/gml/3.2");
+  nsmap.put("mrl2", "http://standards.iso.org/iso/19115/-3/mrl/2.0");
+  nsmap.put("gex2", "http://standards.iso.org/iso/19115/-3/gex/1.0");
+  nsmap.put("mdt2", "http://standards.iso.org/iso/19115/-3/mdt/1.0");
+  nsmap.put("mri2", "http://standards.iso.org/iso/19115/-3/mri/1.0");
+  nsmap.put("mas2", "http://standards.iso.org/iso/19115/-3/mas/1.0");
+  nsmap.put("mds2", "http://standards.iso.org/iso/19115/-3/mds/2.0");
+  nsmap.put("mcc2", "http://standards.iso.org/iso/19115/-3/mcc/1.0");
+  nsmap.put("srv2", "http://standards.iso.org/iso/19115/-3/srv/2.0");
+  nsmap.put("mdq2", "http://standards.iso.org/iso/19157/-2/mdq/1.0");
+  nsmap.put("mrd2", "http://standards.iso.org/iso/19115/-3/mrd/1.0");
+  nsmap.put("mrc2", "http://standards.iso.org/iso/19115/-3/mrc/2.0");
   
   var xpath = javax.xml.xpath.XPathFactory.newInstance().newXPath();
   xpath.setNamespaceContext(new com.esri.geoportal.base.xml.XmlNamespaceContext(nsmap));

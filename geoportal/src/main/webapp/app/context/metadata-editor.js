@@ -17,7 +17,7 @@ define([],function(){var obj={
   gxeContext: {
     allowedTypeKeys: [
       "arcgis", "dc", "fgdc",
-      "iso-19115", "iso-19119", "iso-19115-2", "iso-19115-3",
+      "iso-19115", "iso-19119", "iso-19115-2", "iso-19115-3", "iso-19115-3-2",
       "inspire2-iso-19119", "inspire2-iso-19115",  
       "gemini-iso-19115", "gemini-iso-19119"
     ],
@@ -156,6 +156,15 @@ define([],function(){var obj={
       requiredPath: "app/gxe/types/iso-19115-3/base/DataDocumentType",
       interrogationRules: [{
          path: "/mdb:MD_Metadata/mdb:metadataStandard/cit:CI_Citation/cit:title/gco:CharacterString",
+         value: "ISO 19115-3 Geographic Information - Metadata - Part 1: Fundamentals",
+         must: true
+      }]
+    },
+    {
+      key: "iso-19115-3-2",
+      requiredPath: "app/gxe/types/iso-19115-3/base/DataDocumentType_2",
+      interrogationRules: [{
+         path: "/mdb2:MD_Metadata/mdb2:metadataStandard/cit2:CI_Citation/cit2:title/gco2:CharacterString",
          value: "ISO 19115-3 Geographic Information - Metadata - Part 1: Fundamentals",
          must: true
       }]
