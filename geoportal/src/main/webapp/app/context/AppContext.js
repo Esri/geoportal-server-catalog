@@ -112,11 +112,11 @@ function(declare, lang, Deferred, dojoRequest, AppUser) {
     _applyBasemapOverride: function(cfg) {
       cfg = cfg || this.appConfig;
       var sm = cfg && cfg.searchMap;
-      if (!sm || typeof sm.basemap !== "string") return cfg;
+      if (!sm) return cfg;
       var isUrl = function(s) {
         return typeof s === "string" && /^(https?:)?\/\//i.test(s.trim());
       };
-      var basemap = sm.basemap.trim();
+      var basemap = typeof sm.basemap === "string" ? sm.basemap.trim() : "";
       if (isUrl(basemap)) {
         sm.basemapUrl = basemap;
         delete sm.basemap;
