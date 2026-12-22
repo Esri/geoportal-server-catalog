@@ -141,7 +141,8 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       
       var map = new Map({basemap: mapProps.basemap});
       var map3DProps = {ground: mapProps.threeDGround || "world-elevation"};
-      if (typeof mapProps.threeDBasemap === "string" && mapProps.threeDBasemap.length > 0) {
+      if ((typeof mapProps.threeDBasemap === "string" && mapProps.threeDBasemap.length > 0) ||
+          (mapProps.threeDBasemap && typeof mapProps.threeDBasemap === "object")) {
         map3DProps.basemap = mapProps.threeDBasemap;
       }
       var map3D = new Map(map3DProps);
