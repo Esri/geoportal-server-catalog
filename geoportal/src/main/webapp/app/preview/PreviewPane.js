@@ -57,7 +57,8 @@ function(declare, lang, domConstruct, on, PreviewUtil,
         var basemapUrl = mapProps.basemapUrl;
         var isTiled = mapProps.isTiled;
         var mapArgs = {};
-        if (typeof mapProps.basemap === "string" && mapProps.basemap.length > 0) {
+        if ((typeof mapProps.basemap === "string" && mapProps.basemap.length > 0) ||
+            (mapProps.basemap && typeof mapProps.basemap === "object")) {
           mapArgs.basemap = mapProps.basemap;
           basemapUrl = null;
         }
