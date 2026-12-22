@@ -149,7 +149,7 @@ function(declare, lang, Templated, template, i18n, i18resources, domConstruct, D
       var threeDUrl = map3DProps.basemap ? null : mapProps.threeDBasemapUrl;
       if (typeof threeDUrl === "string" && threeDUrl.length > 0) {
         threeDUrl = util.checkMixedContent(threeDUrl);
-        map3D.add(mapProps.threeDIsTiled ? new TileLayer({url: threeDUrl}) : new MapImageLayer({url: threeDUrl}));
+        map3D.basemap = {baseLayers: [mapProps.threeDIsTiled ? new TileLayer({url: threeDUrl}) : new MapImageLayer({url: threeDUrl})]};
       }
       
       var mapView = new MapView({
