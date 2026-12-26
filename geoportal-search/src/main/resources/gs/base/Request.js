@@ -101,20 +101,19 @@
       if (values !== null && values.length > 0) {
         values.forEach(function(value){
           sortOrder = null;
+          sortField = value;
           idx = value.lastIndexOf(":");
           if (idx !== -1) {
-            sortField = value.substring(0,idx).trim();
-            sortOrder = value.substring(idx + 1);
-            if (typeof sortOrder === "string") {
-              sortOrder = sortOrder.trim().toLowerCase();
-              if (sortOrder === "a") sortOrder = "asc"; // CSW
-              else if (sortOrder === "d") sortOrder = "desc"; // CSW
+            // only treat the suffix as an order when it is one (allows prefixed names like apiso:Title)
+            var suffix = value.substring(idx + 1).trim().toLowerCase();
+            if (suffix === "a") suffix = "asc"; // CSW
+            else if (suffix === "d") suffix = "desc"; // CSW
+            if (suffix === "asc" || suffix === "desc") {
+              sortField = value.substring(0,idx);
+              sortOrder = suffix;
             }
-            if (sortOrder !== "asc" && sortOrder !== "desc") sortOrder = null;
-          } else {
-            sortField = value;
-            if (typeof sortField === "string") sortField = sortField.trim();
           }
+          if (typeof sortField === "string") sortField = sortField.trim();
           if (typeof sortField === "string" && sortField.length > 0) {
             if (!sortOptions) sortOptions = [];
             if (typeof sortOrder === "string") {

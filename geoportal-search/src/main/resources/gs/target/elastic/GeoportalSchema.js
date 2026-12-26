@@ -40,7 +40,19 @@
       "sys_modified_dt": "sys_modified_dt",
       "author": "sys_owner_s",
       "owner": "sys_owner_s",
-      "sys_owner_s": "sys_owner_s"
+      "sys_owner_s": "sys_owner_s",
+
+      // CSW queryables
+      "apiso:title": "title",
+      "dc:title": "title",
+      "apiso:modified": "sys_modified_dt",
+      "dct:modified": "sys_modified_dt",
+      "apiso:language": "apiso_Language_s",
+      "apiso:type": "apiso_Type_s",
+      "apiso:topiccategory": "apiso_TopicCategory_s",
+      "apiso:subject": "apiso_Subject_txt",
+      "apiso:organizationname": "apiso_OrganizationName_txt",
+      "apiso:dataorganizationname": "apiso_OrganizationName_txt"
     }},
 
     spatialInfo: {writable: true, value: {
