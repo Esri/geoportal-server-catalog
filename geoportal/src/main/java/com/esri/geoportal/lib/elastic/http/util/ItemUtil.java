@@ -294,7 +294,47 @@ public class ItemUtil {
       }
     }
     String itemUrl = client.getItemUrl(indexName,ec.getActualItemIndexType(),itemId);
-    client.sendPut(itemUrl,itemJson,contentType);
+    String result = client.sendPut(itemUrl,itemJson,contentType);
+    checkWriteResponse(result,itemUrl);
+  }
+  
+  /**
+   * Check the Elasticsearch/OpenSearch response of a write (index) request.
+   * ElasticClient.send does not throw on HTTP errors (it returns the error body),
+   * so the response body must be inspected.
+   * @param result the response body
+   * @param url the request URL
+   * @throws Exception if the write failed
+   */
+  private void checkWriteResponse(String result, String url) throws Exception {
+    if (result == null || result.trim().length() == 0) {
+      throw new Exception("Write failed: empty response from "+url);
+    }
+    JsonObject response;
+    try {
+      response = (JsonObject)JsonUtil.toJsonStructure(result);
+    } catch (Exception e) {
+      throw new Exception("Write failed: invalid response from "+url+": "+result,e);
+    }
+    if (response.containsKey("error")) {
+      String msg;
+      JsonValue err = response.get("error");
+      if (err.getValueType() == JsonValue.ValueType.OBJECT) {
+        JsonObject eo = (JsonObject)err;
+        msg = JsonUtil.getString(eo,"type")+": "+JsonUtil.getString(eo,"reason");
+      } else {
+        msg = err.toString();
+      }
+      String status = response.containsKey("status")? response.get("status").toString(): "";
+      LOGGER.error("Write failed ("+status+") "+url+" : "+result);
+      throw new Exception("Write failed"+(status.length()>0?" ("+status+")":"")+": "+msg);
+    }
+    if (response.containsKey("result")) {
+      String r = JsonUtil.getString(response,"result");
+      if (r != null && !"created".equals(r) && !"updated".equals(r) && !"noop".equals(r)) {
+        throw new Exception("Write failed: result="+r);
+      }
+    }
   }
   
 }
