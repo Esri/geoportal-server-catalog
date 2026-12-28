@@ -24,11 +24,14 @@ define(["dojo/_base/declare",
         "dojo/i18n!app/nls/resources",
         "app/etc/util",
         "esri4/Map",
-        "esri4/views/MapView"
+        "esri4/views/MapView",
+        "esri4/layers/TileLayer",
+        "esri4/layers/MapImageLayer"
       ], 
 function(declare, lang, domConstruct, on, PreviewUtil, 
          _WidgetBase, _TemplatedMixin, _WidgetsInTemplateMixin, template, i18n, util,
-         Map,MapView
+         Map,MapView,TileLayer,MapImageLayer
+
          ) {
 
   var oThisClass = declare([_WidgetBase, _TemplatedMixin, _WidgetsInTemplateMixin], {
@@ -51,7 +54,20 @@ function(declare, lang, domConstruct, on, PreviewUtil,
         // create map instance
         var mapProps = this.map || AppContext.appConfig.searchMap || {};
         if (mapProps) mapProps = lang.clone(mapProps);      
-        this.map = new Map(mapProps);
+        var basemapUrl = mapProps.basemapUrl;
+        var isTiled = mapProps.isTiled;
+        var mapArgs = {};
+        if ((typeof mapProps.basemap === "string" && mapProps.basemap.length > 0) ||
+            (mapProps.basemap && typeof mapProps.basemap === "object")) {
+          mapArgs.basemap = mapProps.basemap;
+          basemapUrl = null;
+        }
+        this.map = new Map(mapArgs);
+        if (typeof basemapUrl === "string" && basemapUrl.length > 0) {
+          basemapUrl = util.checkMixedContent(basemapUrl);
+          this.map.add(isTiled ? new TileLayer({url: basemapUrl}) : new MapImageLayer({url: basemapUrl}));
+        }
+        
         
         this.view = new MapView({
         	  container:this.mapNode,

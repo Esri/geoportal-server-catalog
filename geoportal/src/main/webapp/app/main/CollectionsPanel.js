@@ -2826,7 +2826,9 @@ define([
         v = null;
       }
 	  this.mapProps = mapProps;
-      var map = new Map({ basemap: "streets-night-vector" });
+      // use the configured basemap (or the custom basemapUrl layer added below)
+      var map = new Map(typeof mapProps.basemap === "string" && mapProps.basemap.length > 0 ?
+        { basemap: mapProps.basemap } : {});
 
       const view = new MapView({
         container: this.mapNode,
@@ -2840,9 +2842,9 @@ define([
         v = util.checkMixedContent(v);
         var basemap;
         if (!mapProps.isTiled) {
-          basemap = new MapImageLayer(v);
+          basemap = new MapImageLayer({url: v});
         } else {
-          basemap = new TileLayer(v);
+          basemap = new TileLayer({url: v});
         }
         map.add(basemap);
       }

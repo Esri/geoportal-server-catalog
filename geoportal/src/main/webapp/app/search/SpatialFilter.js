@@ -445,9 +445,9 @@ function(declare, lang, array, aspect, djQuery, on, domConstruct, domClass, domG
         v =  util.checkMixedContent(v);
         var basemap;
         if (!mapProps.isTiled) {
-          basemap = new MapImageLayer(v);
+          basemap = new MapImageLayer({url: v});
         } else {
-          basemap = new TileLayer(v);
+          basemap = new TileLayer({url: v});
         }
         map.add(basemap);
       }

@@ -163,7 +163,7 @@ function(declare, lang, util,VectorTileLayer) {
 	    if (typeof url === "string" && url.toLowerCase().indexOf("item.html") > -1) {
 	      return false;
 	    }
-    try {
+/*    try {
       const res = await fetch(url, {
         headers: { Range: "bytes=0-3" }
       });
@@ -182,7 +182,7 @@ function(declare, lang, util,VectorTileLayer) {
     } catch (ex) {
       // Keep service detection flow alive when parquet probing fails.
       return false;
-    }
+    }*/
   },
 	
     isSet: function() {
