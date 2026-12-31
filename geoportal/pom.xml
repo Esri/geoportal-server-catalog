@@ -110,10 +110,11 @@
         </dependency>
 
         <!-- json -->
+        <!-- Jakarta JSON Processing 2.1 implementation (required at runtime by jakarta.json-api 2.1.x) -->
         <dependency>
-            <groupId>org.glassfish</groupId>
-            <artifactId>jakarta.json</artifactId>
-            <version>2.0.1</version>
+            <groupId>org.eclipse.parsson</groupId>
+            <artifactId>parsson</artifactId>
+            <version>1.1.9</version>
         </dependency>
 
         <!-- jax-rs, jersey -->
