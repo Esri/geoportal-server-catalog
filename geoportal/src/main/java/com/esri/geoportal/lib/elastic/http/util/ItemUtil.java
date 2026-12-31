@@ -285,7 +285,8 @@ public class ItemUtil {
         xmlItem.add(FieldNames.FIELD_SYS_META,meta.build().toString());
         // FieldNames.FIELD_SYS_ITEMID, getItemId(),
         String xmlUrl = client.getXmlUrl(indexName,ec.getXmlIndexType(),itemId);
-        client.sendPut(xmlUrl,xmlItem.build().toString(),contentType);
+        ElasticClient.Response xmlResponse = client.executePut(xmlUrl,xmlItem.build().toString(),contentType);
+        checkWriteResponse(xmlResponse,xmlUrl);
       } else {
         JsonObjectBuilder item = JsonUtil.newObjectBuilder(itemJson);
         item.add(FieldNames.FIELD_SYS_XML,mdoc.getXml());
@@ -294,19 +295,29 @@ public class ItemUtil {
       }
     }
     String itemUrl = client.getItemUrl(indexName,ec.getActualItemIndexType(),itemId);
-    String result = client.sendPut(itemUrl,itemJson,contentType);
-    checkWriteResponse(result,itemUrl);
+    ElasticClient.Response response = client.executePut(itemUrl,itemJson,contentType);
+    checkWriteResponse(response,itemUrl);
   }
   
   /**
    * Check the Elasticsearch/OpenSearch response of a write (index) request.
-   * ElasticClient.send does not throw on HTTP errors (it returns the error body),
-   * so the response body must be inspected.
-   * @param result the response body
+   * The HTTP status is validated first (any non-2xx status is a failure, regardless
+   * of the shape of the body), then the body is inspected for error/result members.
+   * @param httpResponse the HTTP response (status + body)
    * @param url the request URL
    * @throws Exception if the write failed
    */
-  private void checkWriteResponse(String result, String url) throws Exception {
+  private void checkWriteResponse(ElasticClient.Response httpResponse, String url) throws Exception {
+    if (httpResponse == null) {
+      throw new Exception("Write failed: no response from "+url);
+    }
+    int status = httpResponse.getStatus();
+    String result = httpResponse.getBody();
+    if (!httpResponse.isSuccess()) {
+      String msg = extractErrorMessage(result);
+      LOGGER.error("Write failed (HTTP "+status+") "+url+" : "+result);
+      throw new Exception("Write failed (HTTP "+status+")"+(msg != null? ": "+msg: ""));
+    }
     if (result == null || result.trim().length() == 0) {
       throw new Exception("Write failed: empty response from "+url);
     }
@@ -317,17 +328,9 @@ public class ItemUtil {
       throw new Exception("Write failed: invalid response from "+url+": "+result,e);
     }
     if (response.containsKey("error")) {
-      String msg;
-      JsonValue err = response.get("error");
-      if (err.getValueType() == JsonValue.ValueType.OBJECT) {
-        JsonObject eo = (JsonObject)err;
-        msg = JsonUtil.getString(eo,"type")+": "+JsonUtil.getString(eo,"reason");
-      } else {
-        msg = err.toString();
-      }
-      String status = response.containsKey("status")? response.get("status").toString(): "";
-      LOGGER.error("Write failed ("+status+") "+url+" : "+result);
-      throw new Exception("Write failed"+(status.length()>0?" ("+status+")":"")+": "+msg);
+      String msg = extractErrorMessage(result);
+      LOGGER.error("Write failed (HTTP "+status+") "+url+" : "+result);
+      throw new Exception("Write failed (HTTP "+status+"): "+msg);
     }
     if (response.containsKey("result")) {
       String r = JsonUtil.getString(response,"result");
@@ -335,6 +338,43 @@ public class ItemUtil {
         throw new Exception("Write failed: result="+r);
       }
     }
+  }
+  
+  /**
+   * Extract a human readable error message from an error response body.
+   * Handles Elasticsearch/OpenSearch style ({"error":{"type","reason"}} or {"error":"..."})
+   * as well as generic bodies ({"message":"..."}, {"Message":"..."}) and plain text.
+   * @param body the response body
+   * @return the message (may be null)
+   */
+  private String extractErrorMessage(String body) {
+    if (body == null || body.trim().length() == 0) return null;
+    try {
+      Object o = JsonUtil.toJsonStructure(body);
+      if (o instanceof JsonObject) {
+        JsonObject jo = (JsonObject)o;
+        if (jo.containsKey("error")) {
+          JsonValue err = jo.get("error");
+          if (err.getValueType() == JsonValue.ValueType.OBJECT) {
+            JsonObject eo = (JsonObject)err;
+            return JsonUtil.getString(eo,"type")+": "+JsonUtil.getString(eo,"reason");
+          } else if (err.getValueType() == JsonValue.ValueType.STRING) {
+            return jo.getString("error");
+          }
+          return err.toString();
+        }
+        for (String k: new String[]{"message","Message"}) {
+          if (jo.containsKey(k)) {
+            JsonValue v = jo.get(k);
+            return v.getValueType() == JsonValue.ValueType.STRING? jo.getString(k): v.toString();
+          }
+        }
+      }
+    } catch (Exception e) {
+      // not JSON, fall through
+    }
+    String s = body.trim();
+    return s.length() > 500? s.substring(0,500)+"...": s;
   }
   
 }

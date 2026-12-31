@@ -172,7 +172,48 @@ public class ElasticClient {
   }
   
   /**
+   * An HTTP response (status code plus body).
+   */
+  public static class Response {
+    private final int status;
+    private final String body;
+    
+    public Response(int status, String body) {
+      this.status = status;
+      this.body = body;
+    }
+    
+    /** @return the HTTP status code (-1 if unknown) */
+    public int getStatus() {
+      return status;
+    }
+    
+    /** @return the response body (may be null) */
+    public String getBody() {
+      return body;
+    }
+    
+    /** @return true if the HTTP status is 2xx */
+    public boolean isSuccess() {
+      return status >= 200 && status < 300;
+    }
+  }
+  
+  /**
    * Send a request.
+   * @param method the HTTP method
+   * @param url the URL
+   * @param data the entity data
+   * @param dataContentType data the entity data content type
+   * @return the response body
+   * @throws Exception if an exception occurs
+   */
+  public String send(String method, String url, String data, String dataContentType) throws Exception {
+    return execute(method,url,data,dataContentType).getBody();
+  }
+  
+  /**
+   * Send a request, returning both the HTTP status and the body.
    * @param method the HTTP method
    * @param url the URL
    * @param data the entity data
@@ -180,8 +221,9 @@ public class ElasticClient {
    * @return the response
    * @throws Exception if an exception occurs
    */
-  public String send(String method, String url, String data, String dataContentType) throws Exception {
+  public Response execute(String method, String url, String data, String dataContentType) throws Exception {
 	String result = null;
+	int code = -1;
     BufferedReader br = null;
     DataOutputStream wr = null;
     StringWriter sw = new StringWriter();	   
@@ -240,7 +282,7 @@ public class ElasticClient {
 	          }
 	        }        
 	      }
-	      int code = ((HttpURLConnection) con).getResponseCode();
+	      code = ((HttpURLConnection) con).getResponseCode();
 	      
 	      //In case of error, Read error stream
 	      if(code >= 400)
@@ -260,10 +302,12 @@ public class ElasticClient {
 	    	  br = new BufferedReader(new InputStreamReader(con.getInputStream(),charset));
 	      }
 	      
-	      int nRead = 0;
-	      char[] buffer = new char[4096];
-	      while ((nRead = br.read(buffer,0,4096)) >= 0) {
-	        sw.write(buffer,0,nRead);
+	      if (br != null) {
+	        int nRead = 0;
+	        char[] buffer = new char[4096];
+	        while ((nRead = br.read(buffer,0,4096)) >= 0) {
+	          sw.write(buffer,0,nRead);
+	        }
 	      }
 	      result = sw.toString();
    //   }
@@ -275,7 +319,7 @@ public class ElasticClient {
       try {if (br != null) br.close();} catch(Exception ef) {LOGGER.error(ef.getMessage());}
     }
     //System.err.println("result:\r\n"+result);
-    return result;
+    return new Response(code,result);
   }  
  
   /**
@@ -330,6 +374,18 @@ public class ElasticClient {
    */
   public String sendPut(String url, String data, String dataContentType) throws Exception {
     return send("PUT",url,data,dataContentType);
+  }
+  
+  /**
+   * Send a PUT request, returning both the HTTP status and the body.
+   * @param url the URL
+   * @param data the entity data
+   * @param dataContentType data the entity data content type
+   * @return the response
+   * @throws Exception if an exception occurs
+   */
+  public Response executePut(String url, String data, String dataContentType) throws Exception {
+    return execute("PUT",url,data,dataContentType);
   }
 
   public boolean isAWSServerless() {	  
